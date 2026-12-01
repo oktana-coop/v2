@@ -22,12 +22,21 @@ import {
   type MergeConflictResolver,
   type RepresentationTransform,
 } from '../../ports';
+import { hasMetadataChangedOnBothSides } from './metadata';
 
 export const createAdapter = ({
   transformToText,
 }: {
   transformToText: RepresentationTransform['transformToText'];
 }): MergeConflictResolver => {
+  const initializeAutomerge = Effect.tryPromise({
+    try: () => Automerge.initializeWasm(wasmUrl),
+    catch: mapErrorTo(
+      RepresentationTransformError,
+      'Error in initializing Automerge.'
+    ),
+  });
+
   const getDocumentAutomergeSpans = (
     document: RichTextDocument
   ): Effect.Effect<
@@ -35,123 +44,105 @@ export const createAdapter = ({
     RepresentationTransformError,
     never
   > =>
-    pipe(
-      Effect.tryPromise({
-        try: () => Automerge.initializeWasm(wasmUrl),
-        catch: mapErrorTo(
-          RepresentationTransformError,
-          'Error in initializing Automerge.'
-        ),
-      }),
-      Effect.flatMap(() =>
-        Effect.tryPromise({
-          try: async () => {
-            const automergeSpansJson = await transformToText({
-              from: document.representation,
-              to: richTextRepresentations.AUTOMERGE,
-              input: document.content,
-            });
+    Effect.tryPromise({
+      try: async () => {
+        const automergeSpansJson = await transformToText({
+          from: document.representation,
+          to: richTextRepresentations.AUTOMERGE,
+          input: document.content,
+        });
 
-            return JSON.parse(automergeSpansJson) as RichTextDocumentSpan[];
-          },
-          catch: mapErrorTo(
-            RepresentationTransformError,
-            'Error in converting document to Automerge.'
-          ),
-        })
-      )
-    );
+        return JSON.parse(automergeSpansJson) as RichTextDocumentSpan[];
+      },
+      catch: mapErrorTo(
+        RepresentationTransformError,
+        'Error in converting document to Automerge.'
+      ),
+    });
 
   const resolveMergeConflicts: MergeConflictResolver['resolveMergeConflicts'] =
     ({ sourceDocument, targetDocument, commonAncestorDocument }) =>
-      Effect.Do.pipe(
-        Effect.bind('commonAncestorAutomergeDoc', () =>
+      pipe(
+        initializeAutomerge,
+        Effect.flatMap(() =>
+          Effect.all(
+            {
+              commonAncestorSpans: getDocumentAutomergeSpans(
+                commonAncestorDocument
+              ),
+              sourceSpans: getDocumentAutomergeSpans(sourceDocument),
+              targetSpans: getDocumentAutomergeSpans(targetDocument),
+            },
+            { concurrency: 'unbounded' }
+          )
+        ),
+        Effect.filterOrFail(
+          (spans) => !hasMetadataChangedOnBothSides(spans),
+          () =>
+            new ResolveMergeConflictsError(
+              "The metadata changed on both sides, which a rich-text merge can't combine."
+            )
+        ),
+        Effect.bind('commonAncestorAutomergeDoc', ({ commonAncestorSpans }) =>
           pipe(
-            getDocumentAutomergeSpans(commonAncestorDocument),
-            Effect.flatMap((commonAncestorDocumentAutomergeSpans) =>
-              pipe(
-                Effect.sync(() =>
-                  Automerge.from<RichTextDocument>({
-                    schemaVersion: CURRENT_SCHEMA_VERSION,
-                    representation: richTextRepresentations.AUTOMERGE,
-                    content: '',
-                  })
+            Effect.sync(() =>
+              Automerge.from<RichTextDocument>({
+                schemaVersion: CURRENT_SCHEMA_VERSION,
+                representation: richTextRepresentations.AUTOMERGE,
+                content: '',
+              })
+            ),
+            Effect.flatMap((emptyDoc) =>
+              Effect.try({
+                try: () =>
+                  Automerge.change(emptyDoc, (doc) =>
+                    Automerge.updateSpans(doc, ['content'], commonAncestorSpans)
+                  ),
+                catch: mapErrorTo(
+                  RepresentationTransformError,
+                  'Error in creating an Automerge document corresponding to the common ancestor (base).'
                 ),
-                Effect.flatMap((emptyDoc) =>
-                  Effect.try({
-                    try: () =>
-                      Automerge.change(emptyDoc, (doc) =>
-                        Automerge.updateSpans(
-                          doc,
-                          ['content'],
-                          commonAncestorDocumentAutomergeSpans
-                        )
-                      ),
-                    catch: mapErrorTo(
-                      RepresentationTransformError,
-                      'Error in creating an Automerge document corresponding to the common ancestor (base).'
-                    ),
-                  })
-                )
-              )
+              })
             )
           )
         ),
         Effect.bind(
           'sourceDocumentAutomergeDoc',
-          ({ commonAncestorAutomergeDoc }) =>
-            pipe(
-              getDocumentAutomergeSpans(sourceDocument),
-              Effect.flatMap((sourceDocumentAutomergeSpans) =>
-                Effect.try({
-                  try: () => {
-                    const clonedCommonAncestor = Automerge.clone(
-                      commonAncestorAutomergeDoc
-                    );
+          ({ commonAncestorAutomergeDoc, sourceSpans }) =>
+            Effect.try({
+              try: () => {
+                const clonedCommonAncestor = Automerge.clone(
+                  commonAncestorAutomergeDoc
+                );
 
-                    return Automerge.change(clonedCommonAncestor, (doc) =>
-                      Automerge.updateSpans(
-                        doc,
-                        ['content'],
-                        sourceDocumentAutomergeSpans
-                      )
-                    );
-                  },
-                  catch: mapErrorTo(
-                    RepresentationTransformError,
-                    'Error in creating an Automerge document corresponding to the source commit version.'
-                  ),
-                })
-              )
-            )
+                return Automerge.change(clonedCommonAncestor, (doc) =>
+                  Automerge.updateSpans(doc, ['content'], sourceSpans)
+                );
+              },
+              catch: mapErrorTo(
+                RepresentationTransformError,
+                'Error in creating an Automerge document corresponding to the source commit version.'
+              ),
+            })
         ),
         Effect.bind(
           'targetDocumentAutomergeDoc',
-          ({ commonAncestorAutomergeDoc }) =>
-            pipe(
-              getDocumentAutomergeSpans(targetDocument),
-              Effect.flatMap((targetDocumentAutomergeSpans) =>
-                Effect.try({
-                  try: () => {
-                    const clonedCommonAncestor = Automerge.clone(
-                      commonAncestorAutomergeDoc
-                    );
+          ({ commonAncestorAutomergeDoc, targetSpans }) =>
+            Effect.try({
+              try: () => {
+                const clonedCommonAncestor = Automerge.clone(
+                  commonAncestorAutomergeDoc
+                );
 
-                    return Automerge.change(clonedCommonAncestor, (doc) =>
-                      Automerge.updateSpans(
-                        doc,
-                        ['content'],
-                        targetDocumentAutomergeSpans
-                      )
-                    );
-                  },
-                  catch: mapErrorTo(
-                    RepresentationTransformError,
-                    'Error in creating an Automerge document corresponding to the target commit version.'
-                  ),
-                })
-              )
-            )
+                return Automerge.change(clonedCommonAncestor, (doc) =>
+                  Automerge.updateSpans(doc, ['content'], targetSpans)
+                );
+              },
+              catch: mapErrorTo(
+                RepresentationTransformError,
+                'Error in creating an Automerge document corresponding to the target commit version.'
+              ),
+            })
         ),
         Effect.flatMap(
           ({ sourceDocumentAutomergeDoc, targetDocumentAutomergeDoc }) =>
