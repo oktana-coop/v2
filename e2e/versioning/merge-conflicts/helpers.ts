@@ -16,18 +16,20 @@ import {
   typeInParagraphAndWaitForDebounce,
 } from '../../shared/helpers';
 
-const initialRichTextContent = '# Bar\n\nLorem ipsum dolor\n';
+const defaultInitialRichTextContent = '# Bar\n\nLorem ipsum dolor\n';
 
 export const seedRichTextDocument = ({
   projectDir,
   relativePath,
+  content = defaultInitialRichTextContent,
 }: {
   projectDir: string;
   relativePath: string;
+  content?: string;
 }): void => {
   const fullPath = path.join(projectDir, relativePath);
   fs.mkdirSync(path.dirname(fullPath), { recursive: true });
-  fs.writeFileSync(fullPath, initialRichTextContent);
+  fs.writeFileSync(fullPath, content);
 };
 
 const editor = (window: Page) => window.locator('.ProseMirror');
