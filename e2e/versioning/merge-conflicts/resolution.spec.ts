@@ -10,6 +10,7 @@ import {
   createMergeConflictForRichTextDocument,
   seedPlainTextDocument,
   seedRichTextDocument,
+  setFrontMatterTitle,
 } from './helpers';
 
 const expectConflictResolutionScreen = async ({
@@ -133,6 +134,95 @@ test.describe('merge conflict resolution', () => {
       ).toBeVisible({ timeout: 15_000 });
       expect(fs.readFileSync(documentPath, 'utf8')).toBe(
         '# Bar\n\nLorem ipsum dolor on experiment\n\n3.  Third\n4.  Fourth\n'
+      );
+      expect(hasCleanWorkingTree({ repoDir: emptyProjectDir })).toBe(true);
+    });
+
+    test('keeps the front matter that one side changed', async ({
+      electronApp,
+      window,
+      emptyProjectDir,
+    }) => {
+      const relativePath = 'Bar.md';
+      const documentPath = path.join(emptyProjectDir, relativePath);
+      seedRichTextDocument({
+        projectDir: emptyProjectDir,
+        relativePath,
+        content: '---\ntitle: Bar\n---\n\n# Bar\n\nLorem ipsum dolor\n',
+      });
+      await openProjectFolder({
+        electronApp,
+        window,
+        folderPath: emptyProjectDir,
+      });
+
+      await createMergeConflictForRichTextDocument({
+        window,
+        relativePath,
+        alsoEditOnExperiment: () =>
+          setFrontMatterTitle({ window, title: 'Bar on experiment' }),
+      });
+      await expectRichTextConflictScreen({ window });
+
+      await window.getByRole('button', { name: 'Resolve Conflict' }).click();
+
+      await expect(
+        window.getByText('The branch was merged successfully', { exact: false })
+      ).toBeVisible({ timeout: 15_000 });
+      const mergedContent = fs.readFileSync(documentPath, 'utf8');
+      expect(mergedContent).toMatch(/^---\ntitle: Bar on experiment\n---\n/);
+      expect(mergedContent).toContain('on main');
+      expect(mergedContent).toContain('on experiment');
+      expect(hasCleanWorkingTree({ repoDir: emptyProjectDir })).toBe(true);
+    });
+
+    // A rich-text merge can't combine front matter changes from both sides, so the conflict falls back to the plain-text view.
+    test('is resolved as plain text when both sides change the front matter', async ({
+      electronApp,
+      window,
+      emptyProjectDir,
+    }) => {
+      const relativePath = 'Bar.md';
+      const documentPath = path.join(emptyProjectDir, relativePath);
+      seedRichTextDocument({
+        projectDir: emptyProjectDir,
+        relativePath,
+        content: '---\ntitle: Bar\n---\n\n# Bar\n\nLorem ipsum dolor\n',
+      });
+      await openProjectFolder({
+        electronApp,
+        window,
+        folderPath: emptyProjectDir,
+      });
+
+      await createMergeConflictForRichTextDocument({
+        window,
+        relativePath,
+        alsoEditOnExperiment: () =>
+          setFrontMatterTitle({ window, title: 'Bar on experiment' }),
+        alsoEditOnMain: () =>
+          setFrontMatterTitle({ window, title: 'Bar on main' }),
+      });
+      await expectPlainTextConflictScreen({ window });
+
+      expect(fs.readFileSync(documentPath, 'utf8')).toBe(
+        '---\n<<<<<<< main\ntitle: Bar on main\n=======\ntitle: Bar on experiment\n>>>>>>> experiment\n---\n\n# Bar\n\n<<<<<<< main\nLorem ipsum dolor on main\n=======\nLorem ipsum dolor on experiment\n>>>>>>> experiment\n'
+      );
+
+      const keepExperiment = window.getByRole('button', {
+        name: 'Keep experiment',
+      });
+      await expect(keepExperiment).toHaveCount(2);
+      await keepExperiment.first().click();
+      await expect(keepExperiment).toHaveCount(1);
+      await keepExperiment.click();
+      await window.getByRole('button', { name: 'Resolve Conflict' }).click();
+
+      await expect(
+        window.getByText('The branch was merged successfully', { exact: false })
+      ).toBeVisible({ timeout: 15_000 });
+      expect(fs.readFileSync(documentPath, 'utf8')).toBe(
+        '---\ntitle: Bar on experiment\n---\n\n# Bar\n\nLorem ipsum dolor on experiment\n'
       );
       expect(hasCleanWorkingTree({ repoDir: emptyProjectDir })).toBe(true);
     });
