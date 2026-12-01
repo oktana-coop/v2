@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
 import {
   parseProjectRelPath,
@@ -25,6 +25,7 @@ export type RichTextContentConflictProps = {
   isEditorToolbarOpen: boolean;
   showDiff: boolean;
   onDocChange: (doc: RichTextDocument) => Promise<void>;
+  onNotMergeableAsRichText: () => void;
 };
 
 export const RichTextContentConflict = ({
@@ -33,6 +34,7 @@ export const RichTextContentConflict = ({
   isEditorToolbarOpen,
   showDiff,
   onDocChange,
+  onNotMergeableAsRichText,
 }: RichTextContentConflictProps) => {
   const { projectId } = useContext(ProjectContext);
   const resolveAssetSrc = useAssetSrcResolver({
@@ -45,28 +47,51 @@ export const RichTextContentConflict = ({
   } | null>(null);
   const { suggestRichTextContentMerge } = useMergeConflictResolution();
 
+  // Refs let the effect call the latest callbacks without suggesting the merge again when they change.
+  // TODO: Use useEffectEvent instead once we're on React 19.2.
+  const onDocChangeRef = useRef(onDocChange);
+  const onNotMergeableAsRichTextRef = useRef(onNotMergeableAsRichText);
   useEffect(() => {
+    onDocChangeRef.current = onDocChange;
+    onNotMergeableAsRichTextRef.current = onNotMergeableAsRichText;
+  });
+
+  useEffect(() => {
+    let isLatest = true;
+
     const suggestMerge = async (projId: ProjectId) => {
-      const { targetDocument, mergedDocument } =
-        await suggestRichTextContentMerge({
-          projectId: projId,
-          sourceDocumentId: conflict.sourceArtifactId,
-          targetDocumentId: conflict.targetArtifactId,
-          commonAncestorDocumentId: conflict.commonAncestorArtifactId,
-          mergeConflictInfo,
+      try {
+        const { targetDocument, mergedDocument } =
+          await suggestRichTextContentMerge({
+            projectId: projId,
+            sourceDocumentId: conflict.sourceArtifactId,
+            targetDocumentId: conflict.targetArtifactId,
+            commonAncestorDocumentId: conflict.commonAncestorArtifactId,
+            mergeConflictInfo,
+          });
+
+        if (!isLatest) return;
+
+        setSuggestedResolution({
+          docBefore: targetDocument,
+          docAfter: mergedDocument,
         });
 
-      setSuggestedResolution({
-        docBefore: targetDocument,
-        docAfter: mergedDocument,
-      });
-
-      onDocChange(mergedDocument);
+        onDocChangeRef.current(mergedDocument);
+      } catch (err) {
+        if (!isLatest) return;
+        console.error(err);
+        onNotMergeableAsRichTextRef.current();
+      }
     };
 
     if (projectId) {
       suggestMerge(projectId);
     }
+
+    return () => {
+      isLatest = false;
+    };
   }, [conflict, projectId, mergeConflictInfo, suggestRichTextContentMerge]);
 
   if (!suggestedResolution) {

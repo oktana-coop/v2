@@ -94,6 +94,48 @@ test.describe('merge conflict resolution', () => {
 
       await expectRichTextConflictScreen({ window });
     });
+
+    // Automerge would renumber this list from 1, so the conflict falls back to the plain-text view.
+    test('is resolved as plain text when a rich-text merge would lose content', async ({
+      electronApp,
+      window,
+      emptyProjectDir,
+    }) => {
+      const relativePath = 'Bar.md';
+      const documentPath = path.join(emptyProjectDir, relativePath);
+      seedRichTextDocument({
+        projectDir: emptyProjectDir,
+        relativePath,
+        content: '# Bar\n\nLorem ipsum dolor\n\n3. Third\n4. Fourth\n',
+      });
+      await openProjectFolder({
+        electronApp,
+        window,
+        folderPath: emptyProjectDir,
+      });
+
+      await createMergeConflictForRichTextDocument({ window, relativePath });
+      await expectPlainTextConflictScreen({ window });
+
+      const resolveButton = window.getByRole('button', {
+        name: 'Resolve Conflict',
+      });
+      await expect(resolveButton).toBeDisabled();
+      expect(fs.readFileSync(documentPath, 'utf8')).toBe(
+        '# Bar\n\n<<<<<<< main\nLorem ipsum dolor on main\n=======\nLorem ipsum dolor on experiment\n>>>>>>> experiment\n\n3.  Third\n4.  Fourth\n'
+      );
+
+      await window.getByRole('button', { name: 'Keep experiment' }).click();
+      await resolveButton.click();
+
+      await expect(
+        window.getByText('The branch was merged successfully', { exact: false })
+      ).toBeVisible({ timeout: 15_000 });
+      expect(fs.readFileSync(documentPath, 'utf8')).toBe(
+        '# Bar\n\nLorem ipsum dolor on experiment\n\n3.  Third\n4.  Fourth\n'
+      );
+      expect(hasCleanWorkingTree({ repoDir: emptyProjectDir })).toBe(true);
+    });
   });
 
   test.describe('a conflict in a plain-text document', () => {

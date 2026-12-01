@@ -7,20 +7,12 @@ import {
 } from '../../../../../../../modules/domain/project';
 import { type RichTextDocument } from '../../../../../../../modules/domain/rich-text';
 import { ProseMirrorContext } from '../../../../../../../modules/domain/rich-text/react/prosemirror-context';
-import {
-  type CompareContentConflict as CompareContentConflictType,
-  isContentConflict,
-} from '../../../../../../../modules/infrastructure/version-control';
+import { type CompareContentConflict as CompareContentConflictType } from '../../../../../../../modules/infrastructure/version-control';
 import { ProjectContext } from '../../../../../app-state';
-import { LongTextSkeleton } from '../../../../../components/progress/skeletons/LongText';
 import { MergeConflictResolutionActionsBar } from '../ActionsBar';
-import { UnsupportedConflict } from '../UnsupportedConflict';
 import { useMergeConflictResolution } from '../use-merge-conflict-resolution';
-import {
-  type PlainTextConflictEdit,
-  PlainTextContentConflict,
-} from './plain-text/PlainTextContentConflict';
-import { RichTextContentConflict } from './rich-text/RichTextContentConflict';
+import { ConflictView } from './ConflictView';
+import { type PlainTextConflictEdit } from './plain-text/PlainTextContentConflict';
 
 export const CompareContentConflictResolution = () => {
   const { compareContentPath } = useParams();
@@ -40,13 +32,18 @@ export const CompareContentConflictResolution = () => {
   const [plainTextEdits, setPlainTextEdits] = useState<
     Record<string, PlainTextConflictEdit>
   >({});
+  // Rich-text documents whose conflict is resolved as plain text,
+  // since no rich-text merge could be suggested.
+  const [notMergeableAsRichTextPaths, setNotMergeableAsRichTextPaths] =
+    useState<ReadonlySet<string>>(new Set());
   const [isEditorToolbarOpen, toggleEditorToolbar] = useState<boolean>(false);
   const [showDiff, setShowDiff] = useState<boolean>(true);
 
   const isPlainTextConflict =
     conflict !== null &&
-    inferArtifactKindFromExtension(conflict.path) ===
-      artifactKinds.PLAIN_TEXT_DOCUMENT;
+    (inferArtifactKindFromExtension(conflict.path) ===
+      artifactKinds.PLAIN_TEXT_DOCUMENT ||
+      notMergeableAsRichTextPaths.has(conflict.path));
   const plainTextEdit = conflict ? plainTextEdits[conflict.path] : undefined;
   const canResolvePlainTextConflict =
     plainTextEdit !== undefined && !plainTextEdit.hasMergeConflictMarkers;
@@ -71,18 +68,32 @@ export const CompareContentConflictResolution = () => {
     abortMerge();
   };
 
-  const handleRichTextEdit =
-    (path: string) => async (doc: RichTextDocument) => {
-      richTextEdits[path] = doc;
-    };
+  const handleRichTextEdit = async ({
+    path,
+    doc,
+  }: {
+    path: string;
+    doc: RichTextDocument;
+  }) => {
+    richTextEdits[path] = doc;
+  };
 
-  const handlePlainTextEdit =
-    (path: string) => (edit: PlainTextConflictEdit) => {
-      setPlainTextEdits((edits) => ({
-        ...edits,
-        [path]: edit,
-      }));
-    };
+  const handlePlainTextEdit = ({
+    path,
+    edit,
+  }: {
+    path: string;
+    edit: PlainTextConflictEdit;
+  }) => {
+    setPlainTextEdits((edits) => ({
+      ...edits,
+      [path]: edit,
+    }));
+  };
+
+  const handleNotMergeableAsRichText = (path: string) => {
+    setNotMergeableAsRichTextPaths((paths) => new Set(paths).add(path));
+  };
 
   const handleResolveConflict = async () => {
     if (!projectId || !conflict) {
@@ -109,47 +120,22 @@ export const CompareContentConflictResolution = () => {
     }
   };
 
-  const conflictView = () => {
-    if (!conflict || !mergeConflictInfo) {
-      return <LongTextSkeleton />;
-    }
-
-    // TODO: Implement AddAddConflict.
-    // In this case it's probably best to ask from the user
-    // to select one of the two versions instead of comparing.
-    if (!isContentConflict(conflict)) {
-      return (
-        <UnsupportedConflict>
-          v2 is not yet able to handle this conflict type. Please reach out to
-          us for support.
-        </UnsupportedConflict>
-      );
-    }
-
-    if (isPlainTextConflict) {
-      return (
-        <PlainTextContentConflict
-          key={conflict.path}
-          conflict={conflict}
-          onEdit={handlePlainTextEdit(conflict.path)}
-        />
-      );
-    }
-
-    return (
-      <RichTextContentConflict
-        conflict={conflict}
-        mergeConflictInfo={mergeConflictInfo}
-        isEditorToolbarOpen={isEditorToolbarOpen}
-        showDiff={showDiff}
-        onDocChange={handleRichTextEdit(conflict.path)}
-      />
-    );
-  };
-
   if (!mergeConflictInfo) {
     return null;
   }
+
+  const conflictView = (
+    <ConflictView
+      conflict={conflict}
+      mergeConflictInfo={mergeConflictInfo}
+      isPlainTextConflict={isPlainTextConflict}
+      isEditorToolbarOpen={isEditorToolbarOpen}
+      showDiff={showDiff}
+      onPlainTextEdit={handlePlainTextEdit}
+      onRichTextEdit={handleRichTextEdit}
+      onNotMergeableAsRichText={handleNotMergeableAsRichText}
+    />
+  );
 
   return (
     <div className="relative flex w-full flex-col overflow-hidden">
@@ -171,11 +157,11 @@ export const CompareContentConflictResolution = () => {
       </div>
       {isPlainTextConflict ? (
         <div className="flex min-h-0 w-full flex-auto flex-col">
-          {conflictView()}
+          {conflictView}
         </div>
       ) : (
         <div className="flex w-full flex-auto flex-col items-center overflow-auto">
-          <div className="flex w-full max-w-3xl flex-col">{conflictView()}</div>
+          <div className="flex w-full max-w-3xl flex-col">{conflictView}</div>
         </div>
       )}
     </div>
