@@ -153,6 +153,37 @@ const schemaSpec: SchemaSpec = {
       },
     },
 
+    /// A block of text in another format, e.g. HTML or LaTeX, edited as
+    /// plain text. `format` is Pandoc's name for the format.
+    raw_block: {
+      attrs: {
+        format: {},
+      },
+      content: 'text*',
+      marks: '',
+      group: 'block',
+      code: true,
+      defining: true,
+      parseDOM: [
+        {
+          tag: 'pre[data-raw-format]',
+          // Ahead of code_block's rule, which matches any <pre>.
+          priority: 60,
+          preserveWhitespace: 'full',
+          getAttrs(dom) {
+            return { format: dom.getAttribute('data-raw-format') };
+          },
+        },
+      ],
+      toDOM(node) {
+        return [
+          'pre',
+          { 'data-raw-format': node.attrs.format },
+          ['code', { class: codeBlockClasses, spellcheck: 'false' }, 0],
+        ];
+      },
+    },
+
     /// The text node.
     text: {
       group: 'inline',

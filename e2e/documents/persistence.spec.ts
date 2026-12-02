@@ -233,7 +233,7 @@ test.describe('a rich-text document', () => {
     await expectNoErrorNotification({ window });
   });
 
-  test('opening a document with a table shows an error saying the editor can not show tables yet', async ({
+  test('opening a document with a table shows the table as raw Markdown', async ({
     electronApp,
     window,
     testProjectDir,
@@ -248,12 +248,36 @@ test.describe('a rich-text document', () => {
       window,
       folderPath: testProjectDir,
     });
+    await openHelloMd({ window });
+
+    await expect(
+      window.locator('.ProseMirror pre[data-raw-format="markdown"]')
+    ).toContainText('| 1   | 2   |');
+    await expectNoErrorNotification({ window });
+  });
+
+  test('opening a document with a footnote in a table shows an error saying the editor can not show it yet', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    fs.writeFileSync(
+      path.join(testProjectDir, 'hello.md'),
+      '# Hello\n\n| a | b[^1] |\n|---|---|\n| 1 | 2 |\n\n[^1]: A note.\n',
+      'utf8'
+    );
+    await openProjectFolder({
+      electronApp,
+      window,
+      folderPath: testProjectDir,
+    });
     // The editor can't read the document, so it doesn't wait for one.
     await window.getByText('hello').click();
 
     await expectErrorNotification({
       window,
-      message: "The editor can't show tables yet.",
+      message:
+        "The editor can't show footnotes in tables, definition lists or line blocks yet.",
     });
   });
 
@@ -281,14 +305,14 @@ test.describe('a rich-text document', () => {
     });
   });
 
-  test('opening a document with HTML in a block and in a paragraph names it once', async ({
+  test('opening a document with HTML in a paragraph shows an error saying the editor can not show it yet', async ({
     electronApp,
     window,
     testProjectDir,
   }) => {
     fs.writeFileSync(
       path.join(testProjectDir, 'hello.md'),
-      '# Hello\n\n<details>\n<summary>More</summary>\n\nA block\n\n</details>\n\nSome <b>bold</b> text.\n',
+      '# Hello\n\nSome <b>bold</b> text.\n',
       'utf8'
     );
     await openProjectFolder({

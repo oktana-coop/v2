@@ -5,10 +5,7 @@ import {
 } from '../errors';
 
 const unrepresentableContentNames: Record<UnrepresentableContent, string> = {
-  tables: 'tables',
-  definitionLists: 'definition lists',
-  lineBlocks: 'line blocks',
-  rawBlocks: 'embedded HTML or LaTeX',
+  rawBlockNotes: 'footnotes in tables, definition lists or line blocks',
   strikeout: 'strikethrough',
   underline: 'underlined text',
   smallCaps: 'small caps',

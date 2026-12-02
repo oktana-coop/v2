@@ -1,7 +1,15 @@
 import { type Node } from 'prosemirror-model';
 
 import { schema } from './schema';
-import { doc, editorState, figureWith, heading, hr, para } from './test-utils';
+import {
+  doc,
+  editorState,
+  figureWith,
+  heading,
+  hr,
+  para,
+  rawBlock,
+} from './test-utils';
 import {
   ensureTrailingParagraphInDoc,
   matchTrailingParagraph,
@@ -25,6 +33,14 @@ describe('ensureTrailingParagraphInDoc', () => {
       schema,
     });
     expect(blockTypesOf(fixed)).toEqual(['code_block', 'paragraph']);
+  });
+
+  it('appends a paragraph when the last block is a raw_block', () => {
+    const fixed = ensureTrailingParagraphInDoc({
+      doc: doc([rawBlock({ format: 'html', text: '<b>x</b>' })]),
+      schema,
+    });
+    expect(blockTypesOf(fixed)).toEqual(['raw_block', 'paragraph']);
   });
 
   it('gives a document without blocks a paragraph', () => {

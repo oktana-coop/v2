@@ -47,7 +47,7 @@ test.describe('paste markdown', () => {
     await expect(window.locator('.ProseMirror em')).toContainText('italic');
   });
 
-  test('pasting a table shows an error saying the editor can not show tables yet', async ({
+  test('pasting a table inserts it as raw Markdown', async ({
     electronApp,
     window,
     testProjectDir,
@@ -60,9 +60,29 @@ test.describe('paste markdown', () => {
       text: '# Heading\n\n| a | b |\n|---|---|\n| 1 | 2 |\n',
     });
 
+    await expect(window.locator('.ProseMirror h1')).toContainText('Heading');
+    await expect(
+      window.locator('.ProseMirror pre[data-raw-format="markdown"]')
+    ).toContainText('| 1   | 2   |');
+  });
+
+  test('pasting a table with a footnote shows an error saying the editor can not show it yet', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    await setupEditor({ electronApp, window, testProjectDir });
+    await clearRichTextEditor({ window });
+
+    await pasteMarkdown({
+      window,
+      text: '# Heading\n\n| a | b[^1] |\n|---|---|\n| 1 | 2 |\n\n[^1]: A note.\n',
+    });
+
     await expectErrorNotification({
       window,
-      message: "The editor can't show tables yet.",
+      message:
+        "The editor can't show footnotes in tables, definition lists or line blocks yet.",
     });
     await expect(window.locator('.ProseMirror h1')).toHaveCount(0);
   });

@@ -46,10 +46,7 @@ export class InvalidMetadataKeyError extends Cause.YieldableError {
 }
 
 export type UnrepresentableContent =
-  | 'tables'
-  | 'definitionLists'
-  | 'lineBlocks'
-  | 'rawBlocks'
+  | 'rawBlockNotes'
   | 'strikeout'
   | 'underline'
   | 'smallCaps'
