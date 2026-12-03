@@ -11,13 +11,14 @@ import {
   noteContent as noteContentClasses,
   orderedList as orderedListClasses,
   paragraph as paragraphClasses,
+  rawBlock as rawBlockClasses,
 } from '../../../../renderer/src/components/rich-text-editing/blocks';
 import { noteRef as noteRefClasses } from '../../../../renderer/src/components/rich-text-editing/inlines';
 import {
   code as codeClasses,
   link as linkClasses,
 } from '../../../../renderer/src/components/rich-text-editing/marks';
-import { codeBlockLanguages } from '../constants';
+import { codeBlockLanguages, rawBlockFormatName } from '../constants';
 import { getLinkAttrsFromDomElement } from '../models/link';
 
 // basics
@@ -178,8 +179,12 @@ const schemaSpec: SchemaSpec = {
       toDOM(node) {
         return [
           'pre',
-          { 'data-raw-format': node.attrs.format },
-          ['code', { class: codeBlockClasses, spellcheck: 'false' }, 0],
+          {
+            'data-raw-format': node.attrs.format,
+            'data-raw-label': rawBlockFormatName(node.attrs.format),
+            class: rawBlockClasses,
+          },
+          ['code', { spellcheck: 'false' }, 0],
         ];
       },
     },

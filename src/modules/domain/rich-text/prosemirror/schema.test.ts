@@ -17,4 +17,17 @@ describe('raw_block', () => {
 
     expect(parsed.eq(input)).toBe(true);
   });
+
+  it.each([
+    { format: 'markdown', label: 'Markdown' },
+    { format: 'html', label: 'HTML' },
+    { format: 'latex', label: 'LaTeX' },
+    { format: 'rtf', label: 'rtf' },
+  ])('labels a $format block as $label', ({ format, label }) => {
+    const dom = DOMSerializer.fromSchema(schema).serializeNode(
+      rawBlock({ format, text: 'x' })
+    ) as HTMLElement;
+
+    expect(dom.getAttribute('data-raw-label')).toBe(label);
+  });
 });

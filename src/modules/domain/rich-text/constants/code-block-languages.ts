@@ -37,9 +37,11 @@ const SPARQL = 'sparql';
 const SQL = 'sql';
 const SYSTEM_VERILOG = 'system-verilog';
 const TERRAFORM = 'terraform';
+const TEX = 'tex';
 const TOML = 'toml';
 const TSX = 'tsx';
 const TYPESCRIPT = 'typescript';
+const TYPST = 'typst';
 const VUE = 'vue';
 const WEBASSEMBLY = 'wasm';
 const XML = 'xml';
@@ -83,9 +85,11 @@ export const codeBlockLanguages = {
   SQL,
   SYSTEM_VERILOG,
   TERRAFORM,
+  TEX,
   TOML,
   TSX,
   TYPESCRIPT,
+  TYPST,
   VUE,
   WEBASSEMBLY,
   XML,
@@ -130,9 +134,11 @@ export const codeBlockLanguageNames: Record<CodeBlockLanguage, string> = {
   [SQL]: 'SQL',
   [SYSTEM_VERILOG]: 'SystemVerilog',
   [TERRAFORM]: 'Terraform',
+  [TEX]: 'TeX',
   [TOML]: 'TOML',
   [TSX]: 'TSX',
   [TYPESCRIPT]: 'TypeScript',
+  [TYPST]: 'Typst',
   [VUE]: 'Vue',
   [WEBASSEMBLY]: 'WebAssembly',
   [XML]: 'XML',
