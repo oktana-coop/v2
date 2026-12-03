@@ -129,8 +129,8 @@ describe('pandoc-diff-patch proseMirrorDiff', () => {
           {
             type: 'unrepresentableContentError',
             message:
-              "The document has content ProseMirror can't represent: tables",
-            content: ['tables'],
+              "The document has content ProseMirror can't represent: rawBlockNotes",
+            content: ['rawBlockNotes'],
           },
         ],
       })
@@ -142,13 +142,13 @@ describe('pandoc-diff-patch proseMirrorDiff', () => {
       representation: richTextRepresentations.MARKDOWN,
       proseMirrorSchema: schema,
       docBefore: 'Hello',
-      docAfter: '| a | b |\n|---|---|\n| 1 | 2 |\n',
+      docAfter: '| a | b[^1] |\n|---|---|\n| 1 | 2 |\n\n[^1]: A note.\n',
       transformImageSrc: (src) => src,
     });
 
     await expect(result).rejects.toMatchObject({
       _tag: UnrepresentableContentErrorTag,
-      data: { content: ['tables'] },
+      data: { content: ['rawBlockNotes'] },
     });
   });
 

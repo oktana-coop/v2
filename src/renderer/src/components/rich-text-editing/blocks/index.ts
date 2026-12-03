@@ -8,6 +8,9 @@ export const heading =
 export const codeBlock =
   'block text-sm leading-5 p-4 font-mono bg-[var(--shiki-light-bg,rgb(237,237,237))] dark:bg-[var(--shiki-dark-bg,rgb(60,60,60))] mb-4';
 
+// Ligatures are off so the text shows as typed.
+export const rawBlock = `${codeBlock} [font-variant-ligatures:none]`;
+
 export const blockquote =
   'block text-base/loose pl-4 border-l-4 border-black/10 dark:border-white/20 mb-4';
 

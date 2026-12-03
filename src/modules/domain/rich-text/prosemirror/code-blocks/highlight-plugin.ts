@@ -1,11 +1,14 @@
 import { createHighlightPlugin } from 'prosemirror-highlight';
 import { createParser, type Parser } from 'prosemirror-highlight/shiki';
+import { type Node as PMNode } from 'prosemirror-model';
 import {
   type BuiltinLanguage,
   getSingletonHighlighter,
   type Highlighter,
   isSpecialLang,
 } from 'shiki';
+
+import { rawBlockFormatLanguage } from '../../constants';
 
 let highlighter: Highlighter | undefined;
 let parser: Parser | undefined;
@@ -58,6 +61,13 @@ const lazyParser: Parser = (options) => {
   return parser(options);
 };
 
+export const highlightLanguage = (node: PMNode): string | undefined =>
+  node.type.name === 'raw_block'
+    ? rawBlockFormatLanguage(node.attrs.format)
+    : node.attrs.language;
+
 export const codeBlockHighlightPlugin = createHighlightPlugin({
   parser: lazyParser,
+  nodeTypes: ['code_block', 'raw_block'],
+  languageExtractor: highlightLanguage,
 });

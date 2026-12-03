@@ -11,13 +11,14 @@ import {
   noteContent as noteContentClasses,
   orderedList as orderedListClasses,
   paragraph as paragraphClasses,
+  rawBlock as rawBlockClasses,
 } from '../../../../renderer/src/components/rich-text-editing/blocks';
 import { noteRef as noteRefClasses } from '../../../../renderer/src/components/rich-text-editing/inlines';
 import {
   code as codeClasses,
   link as linkClasses,
 } from '../../../../renderer/src/components/rich-text-editing/marks';
-import { codeBlockLanguages } from '../constants';
+import { codeBlockLanguages, rawBlockFormatName } from '../constants';
 import { getLinkAttrsFromDomElement } from '../models/link';
 
 // basics
@@ -149,6 +150,41 @@ const schemaSpec: SchemaSpec = {
             },
             0,
           ],
+        ];
+      },
+    },
+
+    /// A block of text in another format, e.g. HTML or LaTeX, edited as
+    /// plain text. `format` is Pandoc's name for the format.
+    raw_block: {
+      attrs: {
+        format: {},
+      },
+      content: 'text*',
+      marks: '',
+      group: 'block',
+      code: true,
+      defining: true,
+      parseDOM: [
+        {
+          tag: 'pre[data-raw-format]',
+          // Ahead of code_block's rule, which matches any <pre>.
+          priority: 60,
+          preserveWhitespace: 'full',
+          getAttrs(dom) {
+            return { format: dom.getAttribute('data-raw-format') };
+          },
+        },
+      ],
+      toDOM(node) {
+        return [
+          'pre',
+          {
+            'data-raw-format': node.attrs.format,
+            'data-raw-label': rawBlockFormatName(node.attrs.format),
+            class: rawBlockClasses,
+          },
+          ['code', { spellcheck: 'false' }, 0],
         ];
       },
     },

@@ -7,6 +7,7 @@ const blocksThatNeedTrailingParagraph: (schema: Schema) => Array<NodeType> = (
   schema
 ) => [
   schema.nodes.code_block,
+  schema.nodes.raw_block,
   schema.nodes.blockquote,
   schema.nodes.horizontal_rule,
   schema.nodes.figure,

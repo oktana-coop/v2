@@ -85,8 +85,8 @@ describe('pandoc-representation-transform transformToText', () => {
           {
             type: 'unrepresentableContentError',
             message:
-              "The document has content ProseMirror can't represent: tables, lineBlocks",
-            content: ['tables', 'lineBlocks'],
+              "The document has content ProseMirror can't represent: rawBlockNotes, math",
+            content: ['rawBlockNotes', 'math'],
           },
         ],
       })
@@ -94,7 +94,7 @@ describe('pandoc-representation-transform transformToText', () => {
 
     await expect(toProseMirror({ mockedCliRun })).rejects.toMatchObject({
       _tag: UnrepresentableContentErrorTag,
-      data: { content: ['tables', 'lineBlocks'] },
+      data: { content: ['rawBlockNotes', 'math'] },
     });
   });
 

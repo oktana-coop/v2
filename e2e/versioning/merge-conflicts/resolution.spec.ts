@@ -6,6 +6,7 @@ import { expect, test } from '../../shared/fixtures';
 import { hasCleanWorkingTree } from '../../shared/git';
 import { openProjectFolder } from '../../shared/helpers';
 import {
+  addRowAboveLastTableRow,
   createMergeConflictForPlainTextDocument,
   createMergeConflictForRichTextDocument,
   seedPlainTextDocument,
@@ -58,6 +59,9 @@ test.describe('merge conflict resolution', () => {
   test.slow();
 
   test.describe('a conflict in a rich-text document', () => {
+    const tableHead = '| Fruit | Color |\n|-------|-------|\n';
+    const tableLastRow = '| Apple | Red   |\n';
+
     test('shows a suggested merge for a document at the project root', async ({
       electronApp,
       window,
@@ -225,6 +229,83 @@ test.describe('merge conflict resolution', () => {
         '---\ntitle: Bar on experiment\n---\n\n# Bar\n\nLorem ipsum dolor on experiment\n'
       );
       expect(hasCleanWorkingTree({ repoDir: emptyProjectDir })).toBe(true);
+    });
+
+    test('keeps the table that one side changed', async ({
+      electronApp,
+      window,
+      emptyProjectDir,
+    }) => {
+      const relativePath = 'Bar.md';
+      const documentPath = path.join(emptyProjectDir, relativePath);
+      seedRichTextDocument({
+        projectDir: emptyProjectDir,
+        relativePath,
+        content: `# Bar\n\nLorem ipsum dolor\n\n${tableHead}${tableLastRow}`,
+      });
+      await openProjectFolder({
+        electronApp,
+        window,
+        folderPath: emptyProjectDir,
+      });
+
+      await createMergeConflictForRichTextDocument({
+        window,
+        relativePath,
+        alsoEditOnExperiment: () =>
+          addRowAboveLastTableRow({ window, row: '| Pear  | Green |' }),
+      });
+      await expectRichTextConflictScreen({ window });
+      await expect(
+        window.locator('.ProseMirror pre[data-raw-format="markdown"]')
+      ).toContainText('| Pear  | Green |');
+
+      await window.getByRole('button', { name: 'Resolve Conflict' }).click();
+
+      await expect(
+        window.getByText('The branch was merged successfully', { exact: false })
+      ).toBeVisible({ timeout: 15_000 });
+      const mergedContent = fs.readFileSync(documentPath, 'utf8');
+      expect(mergedContent).toContain(
+        `${tableHead}| Pear  | Green |\n${tableLastRow}`
+      );
+      expect(mergedContent).toContain('on main');
+      expect(mergedContent).toContain('on experiment');
+      expect(hasCleanWorkingTree({ repoDir: emptyProjectDir })).toBe(true);
+    });
+
+    // Changes to one table from both sides can merge into a broken table, so the conflict falls back to the plain-text view.
+    test('is resolved as plain text when both sides change a table', async ({
+      electronApp,
+      window,
+      emptyProjectDir,
+    }) => {
+      const relativePath = 'Bar.md';
+      const documentPath = path.join(emptyProjectDir, relativePath);
+      seedRichTextDocument({
+        projectDir: emptyProjectDir,
+        relativePath,
+        content: `# Bar\n\nLorem ipsum dolor\n\n${tableHead}${tableLastRow}`,
+      });
+      await openProjectFolder({
+        electronApp,
+        window,
+        folderPath: emptyProjectDir,
+      });
+
+      await createMergeConflictForRichTextDocument({
+        window,
+        relativePath,
+        alsoEditOnExperiment: () =>
+          addRowAboveLastTableRow({ window, row: '| Pear  | Green |' }),
+        alsoEditOnMain: () =>
+          addRowAboveLastTableRow({ window, row: '| Plum  | Blue  |' }),
+      });
+      await expectPlainTextConflictScreen({ window });
+
+      expect(fs.readFileSync(documentPath, 'utf8')).toBe(
+        `# Bar\n\n<<<<<<< main\nLorem ipsum dolor on main\n=======\nLorem ipsum dolor on experiment\n>>>>>>> experiment\n\n${tableHead}<<<<<<< main\n| Plum  | Blue  |\n=======\n| Pear  | Green |\n>>>>>>> experiment\n${tableLastRow}`
+      );
     });
   });
 

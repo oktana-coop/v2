@@ -23,6 +23,7 @@ import {
   type RepresentationTransform,
 } from '../../ports';
 import { hasMetadataChangedOnBothSides } from './metadata';
+import { hasRawBlockChangedOnBothSides } from './raw-blocks';
 
 export const createAdapter = ({
   transformToText,
@@ -81,6 +82,13 @@ export const createAdapter = ({
           () =>
             new ResolveMergeConflictsError(
               "The metadata changed on both sides, which a rich-text merge can't combine."
+            )
+        ),
+        Effect.filterOrFail(
+          (spans) => !hasRawBlockChangedOnBothSides(spans),
+          () =>
+            new ResolveMergeConflictsError(
+              "A raw block changed on both sides, which a rich-text merge can't combine."
             )
         ),
         Effect.bind('commonAncestorAutomergeDoc', ({ commonAncestorSpans }) =>

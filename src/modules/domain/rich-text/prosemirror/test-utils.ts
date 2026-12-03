@@ -23,6 +23,14 @@ export const para = (text?: string): Node =>
 
 export const hr = (): Node => schema.node('horizontal_rule');
 
+export const rawBlock = ({
+  format,
+  text,
+}: {
+  format: string;
+  text: string;
+}): Node => schema.node('raw_block', { format }, [schema.text(text)]);
+
 export const sliceOf = (...nodes: Node[]): Slice =>
   new Slice(Fragment.from(nodes), 0, 0);
 

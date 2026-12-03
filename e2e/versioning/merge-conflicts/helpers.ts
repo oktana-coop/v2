@@ -6,6 +6,8 @@ import { expect } from '../../shared/fixtures';
 import {
   commitChanges,
   createAndSwitchToBranch,
+  documentEndKey,
+  documentStartKey,
   lineEndKey,
   mergeToMainBranch,
   metadataPanel,
@@ -54,6 +56,25 @@ export const setFrontMatterTitle = async ({
   // Hides the properties again, so that typing in the body isn't affected by them.
   await window.getByRole('button', { name: 'Hide properties' }).click();
   await expect(metadataPanel({ window })).toBeHidden();
+};
+
+export const addRowAboveLastTableRow = async ({
+  window,
+  row,
+}: {
+  window: Page;
+  row: string;
+}): Promise<void> => {
+  const table = editor(window).locator('pre[data-raw-format="markdown"]');
+  await editor(window).click();
+  await window.keyboard.press(documentEndKey);
+  // To the start of the last row, from the empty paragraph that the editor keeps after the table.
+  await window.keyboard.press('ArrowUp');
+  // Typed before Enter: right after the arrow keys, Enter can act where the editor's selection was before them.
+  await window.keyboard.type(row);
+  await window.keyboard.press('Enter');
+  await expect(table).toContainText(row);
+  await window.keyboard.press(documentStartKey);
 };
 
 export const createMergeConflictForRichTextDocument = async ({
