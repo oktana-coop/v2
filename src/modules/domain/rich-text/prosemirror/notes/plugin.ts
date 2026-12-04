@@ -53,9 +53,9 @@ export const notesPlugin = () =>
         const { contentBlocks } = getNotes(state.doc);
 
         const backlinkDecorations = contentBlocks
-          .filter((content) => Boolean(content.node.attrs.id))
+          .filter((content) => Boolean(content.node.attrs.noteId))
           .map((content) => {
-            const id = content.node.attrs.id as string;
+            const id = content.node.attrs.noteId as string;
             return createBacklinkDecoration(
               id,
               // +2 to be before the content of the first paragraph of the note (which is a div itself)

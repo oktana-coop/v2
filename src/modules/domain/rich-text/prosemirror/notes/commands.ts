@@ -18,19 +18,19 @@ export const createNoteNumberingTransaction = (
   for (let i = 0; i < Math.min(refs.length, contentBlocks.length); i++) {
     const ref = refs[i];
     const content = contentBlocks[i];
-    const id = String(i + 1);
+    const noteId = String(i + 1);
 
-    if (ref.node.attrs.id !== id) {
+    if (ref.node.attrs.noteId !== noteId) {
       tr = tr.setNodeMarkup(ref.pos, undefined, {
         ...ref.node.attrs,
-        id,
+        noteId,
       });
     }
 
-    if (content.node.attrs.id !== id) {
+    if (content.node.attrs.noteId !== noteId) {
       tr = tr.setNodeMarkup(content.pos, undefined, {
         ...content.node.attrs,
-        id,
+        noteId,
       });
     }
   }
@@ -125,7 +125,7 @@ const createNoteBlockWithPlaceholder =
 
     const noteContent = doc.type.schema.nodes.note_content.create(
       {
-        id: noteId,
+        noteId,
       },
       contentParagraph
     );
@@ -153,7 +153,7 @@ export const insertNote: Command = (state, dispatch) => {
     const tr = state.tr;
 
     // Insert the note_ref at the cursor
-    const refNode = schema.nodes.note_ref.create({ id: newId });
+    const refNode = schema.nodes.note_ref.create({ noteId: newId });
     tr.insert(from, refNode);
 
     // Insert a non-breaking space after the note_ref. This results in a better user experience
@@ -194,8 +194,8 @@ export const deleteNote = (pos: number): Command => {
     const { refs, contentBlocks } = getNotes(doc);
 
     if (node.type.name === 'note_ref') {
-      const id = node.attrs.id;
-      const content = contentBlocks.find((c) => c.node.attrs.id === id);
+      const id = node.attrs.noteId;
+      const content = contentBlocks.find((c) => c.node.attrs.noteId === id);
 
       if (dispatch) {
         const tr = state.tr;
@@ -221,8 +221,8 @@ export const deleteNote = (pos: number): Command => {
     }
 
     if (node.type.name === 'note_content') {
-      const id = node.attrs.id;
-      const ref = refs.find((r) => r.node.attrs.id === id);
+      const id = node.attrs.noteId;
+      const ref = refs.find((r) => r.node.attrs.noteId === id);
 
       if (dispatch) {
         const tr = state.tr;
@@ -256,7 +256,7 @@ export const deleteNote = (pos: number): Command => {
 export const deleteNoteRef = (id: string): Command => {
   return (state, dispatch) => {
     const { refs } = getNotes(state.doc);
-    const ref = refs.find((r) => r.node.attrs.id === id);
+    const ref = refs.find((r) => r.node.attrs.noteId === id);
 
     if (ref) {
       if (dispatch) {

@@ -317,18 +317,18 @@ const schemaSpec: SchemaSpec = {
       inline: true,
       atom: true,
       attrs: {
-        id: { default: null },
+        noteId: { default: null },
       },
       parseDOM: [
         {
           tag: 'a.note-ref',
           getAttrs: (dom) => ({
-            id: dom.getAttribute('data-id') ?? null,
+            noteId: dom.getAttribute('data-note-id') ?? null,
           }),
         },
       ],
       toDOM(node) {
-        if (!node.attrs.id) {
+        if (!node.attrs.noteId) {
           // Return a placeholder element when no ID is present
           return ['span', { class: `note-ref ${noteRefClasses}` }, 0];
         }
@@ -337,11 +337,11 @@ const schemaSpec: SchemaSpec = {
           'a',
           {
             class: `note-ref ${noteRefClasses}`,
-            id: `note-${node.attrs.id}-ref`,
-            'data-id': node.attrs.id,
-            href: `#note-${node.attrs.id}`,
+            id: `note-${node.attrs.noteId}-ref`,
+            'data-note-id': node.attrs.noteId,
+            href: `#note-${node.attrs.noteId}`,
           },
-          String(node.attrs.id),
+          String(node.attrs.noteId),
         ];
       },
     },
@@ -351,18 +351,18 @@ const schemaSpec: SchemaSpec = {
       content: 'block+',
       defining: true,
       attrs: {
-        id: { default: null },
+        noteId: { default: null },
       },
       parseDOM: [
         {
           tag: 'div.note-content',
           getAttrs: (dom) => ({
-            id: dom.getAttribute('data-id') ?? null,
+            noteId: dom.getAttribute('data-note-id') ?? null,
           }),
         },
       ],
       toDOM(node) {
-        if (!node.attrs.id) {
+        if (!node.attrs.noteId) {
           // Return a placeholder element when no ID is present
           return ['div', { class: `note-content ${noteContentClasses}` }, 0];
         }
@@ -371,8 +371,8 @@ const schemaSpec: SchemaSpec = {
           'div',
           {
             class: `note-content ${noteContentClasses}`,
-            'data-id': node.attrs.id,
-            id: `note-${node.attrs.id}`,
+            'data-note-id': node.attrs.noteId,
+            id: `note-${node.attrs.noteId}`,
           },
           0,
         ];

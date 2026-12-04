@@ -29,26 +29,29 @@ export const getNoteNodesFullyIncludedInSelection = (
   const selectedRefMap = new Map(
     refs
       .filter(({ pos, node }) => from <= pos && to >= pos + node.nodeSize)
-      .map(({ pos, node }) => [String(node.attrs.id), { pos, node }])
+      .map(({ pos, node }) => [String(node.attrs.noteId), { pos, node }])
   );
 
   const selectedContentMap = new Map(
     contentBlocks
       .filter(({ pos, node }) => from <= pos && to >= pos + node.content.size)
-      .map(({ pos, node }) => [String(node.attrs.id), { pos, node }])
+      .map(({ pos, node }) => [String(node.attrs.noteId), { pos, node }])
   );
 
   const allNoteIds = new Set([
-    ...refs.map(({ node }) => String(node.attrs.id)),
-    ...contentBlocks.map(({ node }) => String(node.attrs.id)),
+    ...refs.map(({ node }) => String(node.attrs.noteId)),
+    ...contentBlocks.map(({ node }) => String(node.attrs.noteId)),
   ]);
 
   const refMap = new Map(
-    refs.map(({ pos, node }) => [String(node.attrs.id), { pos, node }])
+    refs.map(({ pos, node }) => [String(node.attrs.noteId), { pos, node }])
   );
 
   const contentMap = new Map(
-    contentBlocks.map(({ pos, node }) => [String(node.attrs.id), { pos, node }])
+    contentBlocks.map(({ pos, node }) => [
+      String(node.attrs.noteId),
+      { pos, node },
+    ])
   );
 
   const refsWithoutContent = Array.from(allNoteIds)
@@ -191,7 +194,7 @@ export const handleBackspaceOrDelete = (
         ...contentBlocksWithoutRef
           .map(({ ref }) => ref)
           .sort((a, b) => b.pos - a.pos)
-          .map((ref) => deleteNoteRef(ref.node.attrs.id)),
+          .map((ref) => deleteNoteRef(ref.node.attrs.noteId)),
         defaultCommand,
       ]);
     }
@@ -229,7 +232,7 @@ export const handleBackspaceOrDelete = (
           selection: view.state.selection,
         })
       ) {
-        const idToDelete = noteContentBlock.attrs.id;
+        const idToDelete = noteContentBlock.attrs.noteId;
         return composeCommands([deleteNoteRef(idToDelete), defaultCommand]);
       }
 
