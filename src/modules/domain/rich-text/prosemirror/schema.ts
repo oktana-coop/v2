@@ -20,6 +20,11 @@ import {
 } from '../../../../renderer/src/components/rich-text-editing/marks';
 import { codeBlockLanguages, rawBlockFormatName } from '../constants';
 import { getLinkAttrsFromDomElement } from '../models/link';
+import {
+  getPandocAttributesFromDomElement,
+  pandocAttributesSpec,
+  pandocAttributesToDataAttributes,
+} from './pandoc-attributes';
 
 // basics
 const blockquoteDOM: DOMOutputSpec = [
@@ -32,11 +37,6 @@ const hrDOM: DOMOutputSpec = ['hr', { class: horizontalRuleClasses }];
 // marks
 const emDOM: DOMOutputSpec = ['em', 0];
 const strongDOM: DOMOutputSpec = ['strong', 0];
-const codeDOM: DOMOutputSpec = [
-  'code',
-  { class: codeClasses, spellcheck: 'false' },
-  0,
-];
 
 // lists
 const liDOM: DOMOutputSpec = ['li', 0];
@@ -95,20 +95,26 @@ const schemaSpec: SchemaSpec = {
     /// should hold the number 1 to 6. Parsed and serialized as `<h1>` to
     /// `<h6>` elements.
     heading: {
-      attrs: { level: { default: 1 } },
+      attrs: { level: { default: 1 }, ...pandocAttributesSpec },
       content: 'inline*',
       group: 'block',
       defining: true,
-      parseDOM: [
-        { tag: 'h1', attrs: { level: 1 } },
-        { tag: 'h2', attrs: { level: 2 } },
-        { tag: 'h3', attrs: { level: 3 } },
-        { tag: 'h4', attrs: { level: 4 } },
-        { tag: 'h5', attrs: { level: 5 } },
-        { tag: 'h6', attrs: { level: 6 } },
-      ],
+      parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({
+        tag: `h${level}`,
+        getAttrs: (dom: HTMLElement) => ({
+          level,
+          ...getPandocAttributesFromDomElement(dom),
+        }),
+      })),
       toDOM(node) {
-        return ['h' + node.attrs.level, { class: headingClasses }, 0];
+        return [
+          'h' + node.attrs.level,
+          {
+            class: headingClasses,
+            ...pandocAttributesToDataAttributes(node.attrs),
+          },
+          0,
+        ];
       },
     },
 
@@ -119,6 +125,7 @@ const schemaSpec: SchemaSpec = {
     code_block: {
       attrs: {
         language: { default: codeBlockLanguages.PLAINTEXT },
+        ...pandocAttributesSpec,
       },
       content: 'text*',
       marks: '',
@@ -132,6 +139,7 @@ const schemaSpec: SchemaSpec = {
           getAttrs(dom) {
             return {
               language: dom.getAttribute('data-language') || null,
+              ...getPandocAttributesFromDomElement(dom),
             };
           },
         },
@@ -141,6 +149,7 @@ const schemaSpec: SchemaSpec = {
 
         return [
           'pre',
+          pandocAttributesToDataAttributes(node.attrs),
           [
             'code',
             {
@@ -203,6 +212,7 @@ const schemaSpec: SchemaSpec = {
         src: {},
         alt: { default: null },
         title: { default: null },
+        ...pandocAttributesSpec,
       },
       group: 'inline',
       draggable: true,
@@ -214,25 +224,39 @@ const schemaSpec: SchemaSpec = {
               src: dom.getAttribute('src'),
               title: dom.getAttribute('title'),
               alt: dom.getAttribute('alt'),
+              ...getPandocAttributesFromDomElement(dom),
             };
           },
         },
       ],
       toDOM(node) {
         const { src, alt, title } = node.attrs;
-        return ['img', { src, alt, title }];
+        return [
+          'img',
+          { src, alt, title, ...pandocAttributesToDataAttributes(node.attrs) },
+        ];
       },
     },
 
     /// A block-level figure.
     figure: {
+      attrs: pandocAttributesSpec,
       group: 'block',
       content: 'figure_content caption?',
       defining: true,
       draggable: true,
-      parseDOM: [{ tag: 'figure' }],
-      toDOM() {
-        return ['figure', { class: figureClasses }, 0];
+      parseDOM: [
+        { tag: 'figure', getAttrs: getPandocAttributesFromDomElement },
+      ],
+      toDOM(node) {
+        return [
+          'figure',
+          {
+            class: figureClasses,
+            ...pandocAttributesToDataAttributes(node.attrs),
+          },
+          0,
+        ];
       },
     },
 
@@ -387,12 +411,16 @@ const schemaSpec: SchemaSpec = {
       attrs: {
         href: {},
         title: { default: null },
+        ...pandocAttributesSpec,
       },
       inclusive: false,
       parseDOM: [
         {
           tag: 'a[href]',
-          getAttrs: getLinkAttrsFromDomElement,
+          getAttrs: (dom: HTMLElement) => ({
+            ...getLinkAttrsFromDomElement(dom),
+            ...getPandocAttributesFromDomElement(dom),
+          }),
         },
       ],
       toDOM(node) {
@@ -403,6 +431,7 @@ const schemaSpec: SchemaSpec = {
             href,
             title,
             class: linkClasses,
+            ...pandocAttributesToDataAttributes(node.attrs),
           },
           0,
         ];
@@ -448,9 +477,18 @@ const schemaSpec: SchemaSpec = {
 
     /// Code font mark. Represented as a `<code>` element.
     code: {
-      parseDOM: [{ tag: 'code' }],
-      toDOM() {
-        return codeDOM;
+      attrs: pandocAttributesSpec,
+      parseDOM: [{ tag: 'code', getAttrs: getPandocAttributesFromDomElement }],
+      toDOM(mark) {
+        return [
+          'code',
+          {
+            class: codeClasses,
+            spellcheck: 'false',
+            ...pandocAttributesToDataAttributes(mark.attrs),
+          },
+          0,
+        ];
       },
     },
   },
