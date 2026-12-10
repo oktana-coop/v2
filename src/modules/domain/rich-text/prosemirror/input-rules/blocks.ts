@@ -5,14 +5,30 @@ import {
 } from 'prosemirror-inputrules';
 import { NodeType } from 'prosemirror-model';
 
-// Based on https://github.com/ProseMirror/prosemirror-example-setup/blob/master/src/inputrules.ts
-export const headingRule = (nodeType: NodeType, maxLevel: number) => {
-  return textblockTypeInputRule(
+import { attrsIfHeading } from '../headings';
+
+export const headingRule = (nodeType: NodeType, maxLevel: number) =>
+  new InputRule(
     new RegExp('^(#{1,' + maxLevel + '})\\s$'),
-    nodeType,
-    (match) => ({ level: match[1].length })
+    (state, match, start, end) => {
+      const $start = state.doc.resolve(start);
+
+      if (
+        !$start
+          .node(-1)
+          .canReplaceWith($start.index(-1), $start.indexAfter(-1), nodeType)
+      ) {
+        return null;
+      }
+
+      return state.tr
+        .delete(start, end)
+        .setBlockType(start, start, nodeType, (block) => ({
+          ...attrsIfHeading({ schema: state.schema, block }),
+          level: match[1].length,
+        }));
+    }
   );
-};
 
 export const codeBlockRule = (nodeType: NodeType) => {
   return textblockTypeInputRule(/^```(?:\s*)$/, nodeType, () => ({}));
