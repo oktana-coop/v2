@@ -29,10 +29,14 @@ export const pasteMarkdownPlugin = (
               return;
             }
 
-            const tr = view.state.tr.replaceSelection(
-              new Slice(parsed.content, 0, 0)
-            );
-            view.dispatch(tr);
+            let slice = new Slice(parsed.content, 0, 0);
+
+            // This plugin handles the whole paste, so it runs any `transformPasted` props itself.
+            view.someProp('transformPasted', (transformPasted) => {
+              slice = transformPasted(slice, view, false);
+            });
+
+            view.dispatch(view.state.tr.replaceSelection(slice));
           }, 0);
           return true; // Prevent default paste
         }

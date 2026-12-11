@@ -1,8 +1,7 @@
-import { setBlockType, splitBlockAs } from 'prosemirror-commands';
+import { setBlockType } from 'prosemirror-commands';
 import { Attrs, type Node, Schema } from 'prosemirror-model';
 import { Command } from 'prosemirror-state';
 
-// A heading's attributes; none for other blocks, whose attributes don't belong on a heading.
 export const attrsIfHeading = ({
   schema,
   block,
@@ -38,21 +37,3 @@ export const setHeadingLevel =
       return true;
     };
   };
-
-export const splitBlockWithoutDuplicateIds = (schema: Schema): Command =>
-  // `splitBlockAs` calls this once it has deleted the selection, with the block being split.
-  splitBlockAs((block, atEnd, $from) => {
-    const isInTheMiddleOfHeading =
-      block.type === schema.nodes.heading && $from.parentOffset > 0 && !atEnd;
-
-    if (!isInTheMiddleOfHeading) {
-      // The block `splitBlock` would split off.
-      return null;
-    }
-
-    return {
-      type: schema.nodes.heading,
-      // The second half starts without the heading's Pandoc attributes, so no id is duplicated.
-      attrs: { level: block.attrs.level },
-    };
-  });

@@ -58,6 +58,8 @@ const {
   updateLink,
   setHeadingLevel,
   splitBlockWithoutDuplicateIds,
+  withoutMarkIdsDuplicatedBySplit,
+  uniquePastedIdsPlugin,
   linkSelectionPlugin,
   selectionChangePlugin,
   getSelectedText,
@@ -194,6 +196,7 @@ export const RichTextEditorBase = ({
     placeholderPlugin('Start writing...'),
     ...markdownMarkPlugins(schema),
     pasteMarkdownPlugin(parseMarkdown(schema)),
+    uniquePastedIdsPlugin,
     // Must come before `notesPlugin`, which installs a `handleKeyDown`
     // for Backspace/Delete that falls back to PM's default chain.
     keymap({
@@ -202,7 +205,7 @@ export const RichTextEditorBase = ({
       // `baseKeymap`'s Enter, with `splitBlockWithoutDuplicateIds` in place of `splitBlock`.
       Enter: chainCommands(
         moveToParagraphAfterSelectedFigure,
-        splitListItem(schema.nodes.list_item),
+        withoutMarkIdsDuplicatedBySplit(splitListItem(schema.nodes.list_item)),
         newlineInCode,
         createParagraphNear,
         liftEmptyBlock,
