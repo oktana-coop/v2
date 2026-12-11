@@ -2,6 +2,9 @@ import { clsx } from 'clsx';
 import {
   baseKeymap,
   chainCommands,
+  createParagraphNear,
+  liftEmptyBlock,
+  newlineInCode,
   setBlockType as setProsemirrorBlockType,
 } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
@@ -53,6 +56,10 @@ const {
   addLink,
   removeLink,
   updateLink,
+  setHeadingLevel,
+  splitBlockWithoutDuplicateIds,
+  withoutMarkIdsDuplicatedBySplit,
+  uniquePastedIdsPlugin,
   linkSelectionPlugin,
   selectionChangePlugin,
   getSelectedText,
@@ -189,14 +196,20 @@ export const RichTextEditorBase = ({
     placeholderPlugin('Start writing...'),
     ...markdownMarkPlugins(schema),
     pasteMarkdownPlugin(parseMarkdown(schema)),
+    uniquePastedIdsPlugin,
     // Must come before `notesPlugin`, which installs a `handleKeyDown`
     // for Backspace/Delete that falls back to PM's default chain.
     keymap({
       Backspace: deleteFigureBeforeCursor,
       Delete: deleteFigureAfterCursor,
+      // `baseKeymap`'s Enter, with `splitBlockWithoutDuplicateIds` in place of `splitBlock`.
       Enter: chainCommands(
         moveToParagraphAfterSelectedFigure,
-        splitListItem(schema.nodes.list_item)
+        withoutMarkIdsDuplicatedBySplit(splitListItem(schema.nodes.list_item)),
+        newlineInCode,
+        createParagraphNear,
+        liftEmptyBlock,
+        splitBlockWithoutDuplicateIds(schema)
       ),
       'Mod-b': toggleStrong(schema),
       'Mod-i': toggleEm(schema),
@@ -387,9 +400,11 @@ export const RichTextEditorBase = ({
               view
             );
           } else {
-            setProsemirrorBlockType(view.state.schema.nodes.heading, {
-              level,
-            })(view.state, view.dispatch, view);
+            setHeadingLevel(view.state.schema)(level)(
+              view.state,
+              view.dispatch,
+              view
+            );
           }
           break;
         }

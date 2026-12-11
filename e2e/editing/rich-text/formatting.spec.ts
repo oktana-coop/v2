@@ -8,7 +8,11 @@ import {
   modKey,
   openEditorToolbar,
 } from '../../shared/helpers';
-import { setupEditor } from './helpers';
+import {
+  markdownWithAttributes,
+  setupEditor,
+  writeAndOpenHelloMd,
+} from './helpers';
 
 test.describe('toolbar interactions', () => {
   // TODO: clicking `.ProseMirror p` directly doesn't move the ProseMirror
@@ -93,6 +97,32 @@ test.describe('toolbar interactions', () => {
     await expect(window.locator('.ProseMirror h1').last()).toContainText(
       'This is a test document.'
     );
+  });
+
+  test("BlockSelect changes a heading's level, keeping its attributes", async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    await writeAndOpenHelloMd({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown: markdownWithAttributes,
+    });
+    await openEditorToolbar({ window });
+
+    await window.locator('.ProseMirror').click();
+
+    await window.locator('[data-slot="control"]').click();
+    await window.getByRole('option', { name: 'Heading 3' }).click();
+
+    await expect(
+      window.locator(
+        '.ProseMirror h3[data-pandoc-id="setup"][data-pandoc-classes="intro"]'
+      )
+    ).toHaveText('Getting started');
+    await expect(window.locator('.ProseMirror h2')).toHaveCount(0);
   });
 
   test('BlockSelect changes to Code Block', async ({

@@ -7,7 +7,7 @@ import {
   openEditorToolbar,
   typeInEditorAndWaitForDebounce,
 } from '../../shared/helpers';
-import { setupEditor } from './helpers';
+import { setupEditor, writeAndOpenHelloMd } from './helpers';
 
 test.describe('links', () => {
   // Helper to create a link using keyboard shortcut (avoids toolbar state issues)
@@ -134,6 +134,40 @@ test.describe('links', () => {
     // Verify updated link
     const html = await getRichTextEditorHTML({ window });
     expect(html).toContain('https://updated.com');
+  });
+
+  test('editing a link from the popover keeps its attributes', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    await writeAndOpenHelloMd({
+      electronApp,
+      window,
+      testProjectDir,
+      // The link has a title, which the dialog asks for before it saves.
+      markdown:
+        'See the [guide](https://example.com "Guide"){#guide .external}.\n',
+    });
+
+    const link = window.locator('.ProseMirror a');
+    await window.locator('.ProseMirror').click();
+    await link.click();
+    await window.waitForTimeout(300);
+
+    const popover = window.locator('#popover-container');
+    await popover.getByRole('button', { name: 'Edit' }).click();
+
+    const editHrefInput = window.locator('input[name="href"]');
+    await editHrefInput.waitFor({ state: 'visible', timeout: 2_000 });
+    await editHrefInput.fill('https://updated.com');
+    await window.getByRole('button', { name: 'Save' }).click();
+
+    await expect(link).toHaveAttribute('href', 'https://updated.com');
+    await expect(link).toHaveText('guide');
+    await expect(link).toHaveAttribute('title', 'Guide');
+    await expect(link).toHaveAttribute('data-pandoc-id', 'guide');
+    await expect(link).toHaveAttribute('data-pandoc-classes', 'external');
   });
 
   test('remove link from popover', async ({

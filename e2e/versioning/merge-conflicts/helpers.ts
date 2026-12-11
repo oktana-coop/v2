@@ -77,6 +77,18 @@ export const addRowAboveLastTableRow = async ({
   await window.keyboard.press(documentStartKey);
 };
 
+export const setCodeBlockLanguage = async ({
+  window,
+  language,
+}: {
+  window: Page;
+  language: string;
+}): Promise<void> => {
+  const languageSelect = editor(window).locator('.code-block-header select');
+  await languageSelect.selectOption(language);
+  await expect(languageSelect).toHaveValue(language);
+};
+
 export const createMergeConflictForRichTextDocument = async ({
   window,
   relativePath,
@@ -94,6 +106,8 @@ export const createMergeConflictForRichTextDocument = async ({
 
   await createAndSwitchToBranch({ window, branchName: 'experiment' });
   await expect(editor(window)).toContainText('Lorem ipsum dolor');
+  // Pauses while the editor reloads the document. On a new branch the content is the same, so the reload can't be detected.
+  await window.waitForTimeout(500);
   await alsoEditOnExperiment();
   await typeInParagraphAndWaitForDebounce({ window, text: ' on experiment' });
   await commitChanges({ window, message: 'experiment commit' });

@@ -4,6 +4,8 @@ export * from './front-matter';
 export * from './metadata-editing';
 export * from './input-rules';
 export * from './commands';
+export * from './headings';
+export * from './pasting';
 export * from './blocks';
 export * from './trailing-paragraph';
 export * from './diff';

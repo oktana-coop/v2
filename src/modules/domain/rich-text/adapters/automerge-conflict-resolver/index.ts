@@ -15,6 +15,7 @@ import {
   richTextRepresentations,
 } from '../../models';
 import {
+  getSpans,
   getSpansString,
   type RichTextDocumentSpan,
 } from '../../models/document/automerge';
@@ -22,6 +23,7 @@ import {
   type MergeConflictResolver,
   type RepresentationTransform,
 } from '../../ports';
+import { hasAttributeOfNeitherSide } from './attributes';
 import { hasMetadataChangedOnBothSides } from './metadata';
 import { hasRawBlockChangedOnBothSides } from './raw-blocks';
 
@@ -153,7 +155,12 @@ export const createAdapter = ({
             })
         ),
         Effect.flatMap(
-          ({ sourceDocumentAutomergeDoc, targetDocumentAutomergeDoc }) =>
+          ({
+            sourceSpans,
+            targetSpans,
+            sourceDocumentAutomergeDoc,
+            targetDocumentAutomergeDoc,
+          }) =>
             pipe(
               Effect.try({
                 try: () => {
@@ -177,6 +184,18 @@ export const createAdapter = ({
                   'Error in merging source and target versions using Automerge.'
                 ),
               }),
+              Effect.filterOrFail(
+                ({ mergedAutomergeDoc }) =>
+                  !hasAttributeOfNeitherSide({
+                    sourceSpans,
+                    targetSpans,
+                    mergedSpans: getSpans(mergedAutomergeDoc),
+                  }),
+                () =>
+                  new ResolveMergeConflictsError(
+                    "A block's attributes changed on both sides, which a rich-text merge can't combine."
+                  )
+              ),
               Effect.flatMap(({ mergedAutomergeDoc }) =>
                 Effect.tryPromise({
                   try: async () => {

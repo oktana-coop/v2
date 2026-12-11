@@ -1,51 +1,69 @@
-import type { MarkType, Node } from 'prosemirror-model';
+import type { Mark, MarkType, Node } from 'prosemirror-model';
 
 type SearchDirection = 'BACKWARD' | 'FORWARD';
 
-// Finds the mark boundary given a search direction (backward/forward)
-const findMarkBoundary =
-  (markType: MarkType) =>
-  ({
-    pos,
-    doc,
+export type MarkRange = { mark: Mark; from: number; to: number };
+
+const marksAt = ({
+  parent,
+  nodeIndex,
+}: {
+  parent: Node;
+  nodeIndex: number;
+}): readonly Mark[] => parent.maybeChild(nodeIndex)?.marks ?? [];
+
+export const findMarkRange = ({
+  doc,
+  pos,
+  markType,
+}: {
+  doc: Node;
+  pos: number;
+  markType: MarkType;
+}): MarkRange | null => {
+  const $pos = doc.resolve(pos);
+  const { parent } = $pos;
+  const startNodeIndex = $pos.index();
+  const mark = markType.isInSet(marksAt({ parent, nodeIndex: startNodeIndex }));
+
+  if (!mark) {
+    return null;
+  }
+
+  const furthestIndexWithMark = ({
+    nodeIndex,
     direction,
   }: {
-    pos: number;
-    doc: Node;
+    nodeIndex: number;
     direction: SearchDirection;
   }): number => {
-    if (pos < 0 || pos >= doc.content.size) {
-      // Base case: Out of bounds
-      return pos;
+    const nextNodeIndex =
+      direction === 'BACKWARD' ? nodeIndex - 1 : nodeIndex + 1;
+    const nextNodeHasMark = mark.isInSet(
+      marksAt({ parent, nodeIndex: nextNodeIndex })
+    );
+
+    if (nextNodeHasMark) {
+      return furthestIndexWithMark({ nodeIndex: nextNodeIndex, direction });
     }
 
-    const currentPos = doc.resolve(pos);
-    if (!markType.isInSet(currentPos.marks())) {
-      // Base case: Mark no longer present
-      return pos;
-    }
-
-    // Recursive step: Move in the specified direction
-    return findMarkBoundary(markType)({
-      pos: direction === 'BACKWARD' ? pos - 1 : pos + 1,
-      doc,
-      direction,
-    });
+    return nodeIndex;
   };
 
-export const findMarkBoundaries =
-  (markType: MarkType) =>
-  ({ pos, doc }: { pos: number; doc: Node }): [number, number] => {
-    const start = findMarkBoundary(markType)({
-      pos,
-      doc,
-      direction: 'BACKWARD',
-    });
-    const end = findMarkBoundary(markType)({
-      pos,
-      doc,
-      direction: 'FORWARD',
-    });
+  const first = furthestIndexWithMark({
+    nodeIndex: startNodeIndex,
+    direction: 'BACKWARD',
+  });
+  const last = furthestIndexWithMark({
+    nodeIndex: startNodeIndex,
+    direction: 'FORWARD',
+  });
 
-    return [start, end];
+  return {
+    mark,
+    // Where the first node with the mark starts.
+    from: $pos.posAtIndex(first),
+    // Where the node after the last one starts, which is the same as where the last node ends.
+    to: $pos.posAtIndex(last + 1),
   };
+};

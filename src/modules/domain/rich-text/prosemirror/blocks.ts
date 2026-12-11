@@ -1,6 +1,14 @@
-import { NodeType, Schema } from 'prosemirror-model';
-import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
+import { splitBlockAs } from 'prosemirror-commands';
+import { NodeType, type ResolvedPos, Schema } from 'prosemirror-model';
+import {
+  type Command,
+  NodeSelection,
+  Plugin,
+  TextSelection,
+  type Transaction,
+} from 'prosemirror-state';
 
+import { idsNotEntirelyWithinRange, markWithoutIds } from './pandoc-attributes';
 import { transactionsInsertedNodeOfType } from './transactions';
 
 // After one of these block types is inserted (via command, input rule, paste, etc),
@@ -75,6 +83,80 @@ export const ensureTrailingSpaceAfterAtomPlugin = () =>
       return tr.steps.length ? tr : null;
     },
   });
+
+const dropMarkIdsFoundOutsideTextBlock = ({
+  tr,
+  $pos,
+}: {
+  tr: Transaction;
+  // Any position inside the text block (paragraph, heading, etc.) whose marks are checked.
+  $pos: ResolvedPos;
+}): Transaction => {
+  const textBlock = $pos.parent;
+
+  if (!textBlock.isTextblock) {
+    return tr;
+  }
+
+  const ids = idsNotEntirelyWithinRange({
+    doc: tr.doc,
+    from: $pos.before(),
+    to: $pos.after(),
+  });
+  const marksWithDuplicateIds = textBlock.content.content.flatMap(
+    (child, index) => {
+      const childPos = $pos.posAtIndex(index);
+
+      return child.marks
+        .filter((mark) => ids.has(mark.attrs.id))
+        .map((mark) => ({
+          mark,
+          from: childPos,
+          to: childPos + child.nodeSize,
+        }));
+    }
+  );
+
+  return marksWithDuplicateIds.reduce(
+    (next, { mark, from, to }) =>
+      next.addMark(from, to, markWithoutIds({ mark, ids })),
+    tr
+  );
+};
+
+export const withoutMarkIdsDuplicatedBySplit =
+  (split: Command): Command =>
+  (state, dispatch, view) =>
+    split(
+      state,
+      dispatch &&
+        ((tr) =>
+          dispatch(
+            // After a split, the cursor is in the block the split added.
+            dropMarkIdsFoundOutsideTextBlock({ tr, $pos: tr.selection.$from })
+          )),
+      view
+    );
+
+export const splitBlockWithoutDuplicateIds = (schema: Schema): Command =>
+  withoutMarkIdsDuplicatedBySplit(
+    // `splitBlockAs` calls this once it has deleted the selection, with the block being split.
+    splitBlockAs((block, atEnd, $from) => {
+      const isInTheMiddleOfHeading =
+        block.type === schema.nodes.heading && $from.parentOffset > 0 && !atEnd;
+
+      if (!isInTheMiddleOfHeading) {
+        // The block `splitBlock` would split off.
+        return null;
+      }
+
+      return {
+        type: schema.nodes.heading,
+        // The second half starts without the heading's Pandoc attributes, so no id is duplicated.
+        attrs: { level: block.attrs.level },
+      };
+    })
+  );
 
 export {
   wrapInList,
