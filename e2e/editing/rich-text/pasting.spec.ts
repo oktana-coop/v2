@@ -2,9 +2,14 @@ import { expect, test } from '../../shared/fixtures';
 import {
   clearRichTextEditor,
   expectErrorNotification,
+  modKey,
   pasteMarkdown,
 } from '../../shared/helpers';
-import { setupEditor } from './helpers';
+import {
+  markdownWithAttributes,
+  setupEditor,
+  writeAndOpenHelloMd,
+} from './helpers';
 
 test.describe('paste markdown', () => {
   test('paste heading and paragraph', async ({
@@ -85,5 +90,46 @@ test.describe('paste markdown', () => {
         "The editor can't show footnotes in tables, definition lists or line blocks yet.",
     });
     await expect(window.locator('.ProseMirror h1')).toHaveCount(0);
+  });
+});
+
+test.describe('copies of content with ids', () => {
+  test('pasting content twice keeps its ids on the first copy only', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    await writeAndOpenHelloMd({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown: markdownWithAttributes,
+    });
+
+    await window.locator('.ProseMirror').click();
+    await window.keyboard.press(`${modKey}+a`);
+    await window.keyboard.press(`${modKey}+c`);
+    // Over the selection, so the caret is left at the end of the document.
+    await window.keyboard.press(`${modKey}+v`);
+    await expect
+      .poll(() => window.evaluate(() => getSelection()?.isCollapsed))
+      .toBe(true);
+    await window.keyboard.press(`${modKey}+v`);
+
+    const headings = window.locator('.ProseMirror h2');
+    await expect(headings).toHaveText(['Getting started', 'Getting started']);
+    await expect(headings.first()).toHaveAttribute('data-pandoc-id', 'setup');
+    await expect(headings.last()).not.toHaveAttribute('data-pandoc-id');
+    await expect(
+      window.locator('.ProseMirror h2[data-pandoc-classes="intro"]')
+    ).toHaveCount(2);
+
+    const links = window.locator('.ProseMirror a');
+    await expect(links).toHaveText(['guide', 'guide']);
+    await expect(links.first()).toHaveAttribute('data-pandoc-id', 'guide');
+    await expect(links.last()).not.toHaveAttribute('data-pandoc-id');
+    await expect(
+      window.locator('.ProseMirror a[data-pandoc-classes="external"]')
+    ).toHaveCount(2);
   });
 });

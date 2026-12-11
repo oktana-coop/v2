@@ -11,6 +11,7 @@ import {
   createMergeConflictForRichTextDocument,
   seedPlainTextDocument,
   seedRichTextDocument,
+  setCodeBlockLanguage,
   setFrontMatterTitle,
 } from './helpers';
 
@@ -305,6 +306,76 @@ test.describe('merge conflict resolution', () => {
 
       expect(fs.readFileSync(documentPath, 'utf8')).toBe(
         `# Bar\n\n<<<<<<< main\nLorem ipsum dolor on main\n=======\nLorem ipsum dolor on experiment\n>>>>>>> experiment\n\n${tableHead}<<<<<<< main\n| Plum  | Blue  |\n=======\n| Pear  | Green |\n>>>>>>> experiment\n${tableLastRow}`
+      );
+    });
+
+    test('keeps the attributes neither side changed', async ({
+      electronApp,
+      window,
+      emptyProjectDir,
+    }) => {
+      const relativePath = 'Bar.md';
+      const documentPath = path.join(emptyProjectDir, relativePath);
+      const contentWithAttributes =
+        '## Setup {#setup .intro}\n\nSee the [guide](https://example.com){#guide .external}.\n\n``` {#example .rust}\nfn main() {}\n```\n';
+      seedRichTextDocument({
+        projectDir: emptyProjectDir,
+        relativePath,
+        content: `# Bar\n\nLorem ipsum dolor\n\n${contentWithAttributes}`,
+      });
+      await openProjectFolder({
+        electronApp,
+        window,
+        folderPath: emptyProjectDir,
+      });
+
+      await createMergeConflictForRichTextDocument({ window, relativePath });
+      await expectRichTextConflictScreen({ window });
+
+      await window.getByRole('button', { name: 'Resolve Conflict' }).click();
+
+      await expect(
+        window.getByText('The branch was merged successfully', { exact: false })
+      ).toBeVisible({ timeout: 15_000 });
+      const mergedContent = fs.readFileSync(documentPath, 'utf8');
+      expect(mergedContent).toContain(contentWithAttributes);
+      expect(mergedContent).toContain('on main');
+      expect(mergedContent).toContain('on experiment');
+      expect(hasCleanWorkingTree({ repoDir: emptyProjectDir })).toBe(true);
+    });
+
+    // A rich-text merge would put the characters of the two languages together, so the conflict falls back to the plain-text view.
+    test("is resolved as plain text when both sides change a code block's language", async ({
+      electronApp,
+      window,
+      emptyProjectDir,
+    }) => {
+      const relativePath = 'Bar.md';
+      const documentPath = path.join(emptyProjectDir, relativePath);
+      seedRichTextDocument({
+        projectDir: emptyProjectDir,
+        relativePath,
+        content:
+          '# Bar\n\nLorem ipsum dolor\n\nRun this:\n\n``` rust\nfn main() {}\n```\n',
+      });
+      await openProjectFolder({
+        electronApp,
+        window,
+        folderPath: emptyProjectDir,
+      });
+
+      await createMergeConflictForRichTextDocument({
+        window,
+        relativePath,
+        alsoEditOnExperiment: () =>
+          setCodeBlockLanguage({ window, language: 'go' }),
+        alsoEditOnMain: () =>
+          setCodeBlockLanguage({ window, language: 'haskell' }),
+      });
+      await expectPlainTextConflictScreen({ window });
+
+      expect(fs.readFileSync(documentPath, 'utf8')).toBe(
+        '# Bar\n\n<<<<<<< main\nLorem ipsum dolor on main\n=======\nLorem ipsum dolor on experiment\n>>>>>>> experiment\n\nRun this:\n\n<<<<<<< main\n``` haskell\n=======\n``` go\n>>>>>>> experiment\nfn main() {}\n```\n'
       );
     });
   });

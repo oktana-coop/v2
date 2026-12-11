@@ -1,5 +1,4 @@
 import fs from 'fs';
-import path from 'path';
 
 import { expect, test } from '../../shared/fixtures';
 import {
@@ -7,31 +6,8 @@ import {
   focusParagraph,
   lineEndKey,
   modKey,
-  openHelloMd,
-  openProjectFolder,
 } from '../../shared/helpers';
-
-const writeAndOpenHelloMd = async ({
-  electronApp,
-  window,
-  testProjectDir,
-  markdown,
-}: {
-  electronApp: Parameters<typeof openProjectFolder>[0]['electronApp'];
-  window: Parameters<typeof openProjectFolder>[0]['window'];
-  testProjectDir: string;
-  markdown: string;
-}): Promise<string> => {
-  const helloPath = path.join(testProjectDir, 'hello.md');
-  fs.writeFileSync(helloPath, markdown, 'utf8');
-  await openProjectFolder({
-    electronApp,
-    window,
-    folderPath: testProjectDir,
-  });
-  await openHelloMd({ window });
-  return helloPath;
-};
+import { writeAndOpenHelloMd } from './helpers';
 
 test.describe('notes', () => {
   test('a document shows its notes linked to their references and saves them unchanged', async ({

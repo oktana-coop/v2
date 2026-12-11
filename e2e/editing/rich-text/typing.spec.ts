@@ -4,7 +4,11 @@ import {
   focusAndTypeInRichTextEditor,
   typeInRichTextEditorSlowly,
 } from '../../shared/helpers';
-import { setupEditor } from './helpers';
+import {
+  markdownWithAttributes,
+  setupEditor,
+  writeAndOpenHelloMd,
+} from './helpers';
 
 test.describe('typing', () => {
   test('types text character by character with delay', async ({
@@ -93,6 +97,34 @@ test.describe('typing', () => {
       'Starting from scratch'
     );
   });
+
+  test('Enter splits a heading, keeping its attributes on the first part', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    await writeAndOpenHelloMd({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown: markdownWithAttributes,
+    });
+
+    await window.locator('.ProseMirror').click();
+    // Typed before Enter: right after a click, Enter can act where the editor's selection was before it.
+    await window.keyboard.type('Before');
+    await window.keyboard.press('Enter');
+
+    const headings = window.locator('.ProseMirror h2');
+    await expect(headings).toHaveText(['Before', 'Getting started']);
+    await expect(headings.first()).toHaveAttribute('data-pandoc-id', 'setup');
+    await expect(headings.first()).toHaveAttribute(
+      'data-pandoc-classes',
+      'intro'
+    );
+    await expect(headings.last()).not.toHaveAttribute('data-pandoc-id');
+    await expect(headings.last()).not.toHaveAttribute('data-pandoc-classes');
+  });
 });
 
 test.describe('markdown input rules', () => {
@@ -139,6 +171,29 @@ test.describe('markdown input rules', () => {
     await expect(window.locator('.ProseMirror h3')).toContainText(
       'Heading Three'
     );
+  });
+
+  test('### in a heading changes its level, keeping its attributes', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    await writeAndOpenHelloMd({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown: markdownWithAttributes,
+    });
+
+    await window.locator('.ProseMirror').click();
+    await window.keyboard.type('### ');
+
+    await expect(
+      window.locator(
+        '.ProseMirror h3[data-pandoc-id="setup"][data-pandoc-classes="intro"]'
+      )
+    ).toHaveText('Getting started');
+    await expect(window.locator('.ProseMirror h2')).toHaveCount(0);
   });
 
   test('> creates blockquote', async ({
