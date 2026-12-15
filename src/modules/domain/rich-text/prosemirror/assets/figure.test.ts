@@ -12,11 +12,13 @@ import {
   editorState,
   fakeView,
   figureWith,
+  figureWithCaption,
   heading,
   para,
   runCommand,
   topLevelTypes,
   withCursorAt,
+  withSelectionAt,
 } from '../test-utils';
 import {
   canInsertFigure,
@@ -96,6 +98,39 @@ describe('moveToParagraphAfterSelectedFigure', () => {
     expect(next.selection.from).toBe(6);
   });
 
+  it("moves the cursor from the figure's caption into the paragraph below", () => {
+    // The figure with its caption spans 0–12, and the caption's text ends at 9.
+    const { handled, next } = run(
+      withCursorAt({
+        state: editorState([
+          figureWithCaption({ src: 'a.jpg', caption: 'Cap' }),
+          para(),
+        ]),
+        pos: 9,
+      })
+    );
+
+    expect(handled).toBe(true);
+    expect(topLevelTypes(next)).toEqual(['figure', 'paragraph']);
+    expect(next.doc.firstChild?.lastChild?.textContent).toBe('Cap');
+    expect(next.selection.from).toBe(13);
+  });
+
+  it('returns false for a selection from the caption to below the figure', () => {
+    const { handled } = run(
+      withSelectionAt({
+        state: editorState([
+          figureWithCaption({ src: 'a.jpg', caption: 'Cap' }),
+          para('hi'),
+        ]),
+        from: 7,
+        to: 14,
+      })
+    );
+
+    expect(handled).toBe(false);
+  });
+
   it('returns false when no figure is selected', () => {
     const { handled } = run(editorState([para('hi')]));
     expect(handled).toBe(false);
@@ -123,6 +158,20 @@ describe('deleteFigureBeforeCursor', () => {
     const state = withCursorAt({
       state: editorState([figureWith({ src: 'a.jpg' }), para('hi')]),
       pos: 7,
+    });
+    expect(
+      runCommand({ state, command: deleteFigureBeforeCursor }).handled
+    ).toBe(false);
+  });
+
+  it('returns false when the figure has a caption', () => {
+    // The figure with its caption spans 0–12, the paragraph's content starts at 13.
+    const state = withCursorAt({
+      state: editorState([
+        figureWithCaption({ src: 'a.jpg', caption: 'Cap' }),
+        para('hi'),
+      ]),
+      pos: 13,
     });
     expect(
       runCommand({ state, command: deleteFigureBeforeCursor }).handled
@@ -199,6 +248,19 @@ describe('canInsertFigure', () => {
     );
     expect(canInsertFigure(selected)).toBe(false);
   });
+
+  it("is true with the cursor in a figure's empty caption", () => {
+    // The empty caption's paragraph holds position 6.
+    const state = withCursorAt({
+      state: editorState([
+        figureWithCaption({ src: 'a.jpg', caption: '' }),
+        para(),
+      ]),
+      pos: 6,
+    });
+
+    expect(canInsertFigure(state)).toBe(true);
+  });
 });
 
 describe('insertFigure', () => {
@@ -227,6 +289,49 @@ describe('insertFigure', () => {
 
     expect(handled).toBe(false);
     expect(topLevelTypes(next)).toEqual(['paragraph']);
+  });
+
+  it('puts the figure below the figure whose empty caption holds the cursor, and selects it', () => {
+    // The empty caption's paragraph holds position 6.
+    const state = withCursorAt({
+      state: editorState([
+        figureWithCaption({ src: 'a.jpg', caption: '' }),
+        para('below'),
+      ]),
+      pos: 6,
+    });
+    const { handled, next } = runCommand({
+      state,
+      command: insertFigure({ src: 'b.jpg' }),
+    });
+
+    expect(handled).toBe(true);
+    expect(topLevelTypes(next)).toEqual(['figure', 'figure', 'paragraph']);
+    expect(next.selection).toBeInstanceOf(NodeSelection);
+    expect((next.selection as NodeSelection).node).toBe(next.doc.child(1));
+    expect(next.doc.child(1).firstChild?.firstChild?.attrs.src).toBe('b.jpg');
+  });
+
+  it("puts the figure below a list item's empty first paragraph, and selects it", () => {
+    const list = schema.node('bullet_list', null, [
+      schema.node('list_item', null, [para('one')]),
+      schema.node('list_item', null, [para()]),
+    ]);
+    // The first item spans 1–8, so the second item's paragraph holds position 10.
+    const state = withCursorAt({ state: editorState([list]), pos: 10 });
+    const { handled, next } = runCommand({
+      state,
+      command: insertFigure({ src: 'a.jpg' }),
+    });
+
+    const itemChildren = next.doc.firstChild?.lastChild?.content.content;
+    expect(handled).toBe(true);
+    expect(itemChildren?.map((child) => child.type.name)).toEqual([
+      'paragraph',
+      'figure',
+    ]);
+    expect(next.selection).toBeInstanceOf(NodeSelection);
+    expect((next.selection as NodeSelection).node).toBe(itemChildren?.[1]);
   });
 });
 

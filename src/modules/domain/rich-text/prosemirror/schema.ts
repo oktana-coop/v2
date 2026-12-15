@@ -269,15 +269,18 @@ const schemaSpec: SchemaSpec = {
       content: 'image?',
       defining: true,
       atom: true,
-      parseDOM: [{ tag: 'div[data-figure-content]' }],
+      // Above the default priority (50): `unknownBlock`'s rule matches every
+      // `div` and would otherwise take this one when pasted HTML is parsed.
+      parseDOM: [{ tag: 'div[data-figure-content]', priority: 60 }],
       toDOM() {
         return ['div', { 'data-figure-content': 'true' }, 0];
       },
     },
 
     caption: {
-      content: 'block+',
+      content: 'paragraph',
       defining: true,
+      isolating: true,
       parseDOM: [{ tag: 'figcaption' }, { tag: 'caption' }],
       toDOM() {
         return ['figcaption', { class: captionClasses }, 0];

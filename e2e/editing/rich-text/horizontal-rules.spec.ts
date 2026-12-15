@@ -2,6 +2,7 @@ import { expect, test } from '../../shared/fixtures';
 import {
   clearRichTextEditor,
   clickToolbarButton,
+  expectNodeToBeSelected,
   focusAndTypeInRichTextEditor,
   openEditorToolbar,
   typeInEditor,
@@ -170,9 +171,7 @@ test.describe('horizontal rule', () => {
     // a NodeSelection. The trailing-paragraph plugin then re-adds an empty
     // paragraph so the doc still has hr + p, but selection stays on the hr.
     await window.keyboard.press('Backspace');
-    await expect(window.locator('.ProseMirror hr')).toHaveClass(
-      /ProseMirror-selectednode/
-    );
+    await expectNodeToBeSelected({ node: window.locator('.ProseMirror hr') });
 
     // Second Backspace deletes the selected hr
     await window.keyboard.press('Backspace');

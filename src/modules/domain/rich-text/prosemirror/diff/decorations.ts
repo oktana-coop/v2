@@ -119,5 +119,10 @@ const createDeletedBlockElement = (docFragment: DOMNode) => {
     textNodes.forEach(wrapNode);
   }
 
+  // The delete class on the element holding a figure's image tints the image.
+  element
+    .querySelectorAll('[data-figure-content]')
+    .forEach((imageHolder) => imageHolder.classList.add(diffDeleteClass));
+
   return element;
 };

@@ -271,28 +271,34 @@
 
   /* Figure overlays (selection + diff).
    *
-   * A figure's image fills its box, so a flat background tint — whether the
+   * An image covers its box, so a flat background tint — whether the
    * selection highlight or a diff color — is invisible behind it. Instead we
-   * paint a translucent ::after over the whole figure. Only the color varies,
-   * so the box is defined once and each state sets `--figure-overlay`.
+   * paint a translucent ::after over the figure, or over the image's holder
+   * when only the image changed, so that a caption's changes show as text.
+   * Only the color varies, so the box is defined once and each state sets
+   * `--figure-overlay`.
    *
    * Triggers:
    *  - Selection: PM puts `.ProseMirror-selectednode` on the figure, or on the inline <img>.
    *    `:has()` lifts the overlay up to the figure.
-   *  - Diff insert/modify: the `.diff-insert`/`.diff-modify` class lands on the figure or a descendant.
-   *  - Diff delete: the figure is wrapped from outside in `<div class="diff-delete"><figure>` (block)
-   *    or `<span class="diff-delete">` (inline image).
+   *  - Diff insert/modify: the `.diff-insert`/`.diff-modify` class is on the figure, or on the <img>
+   *    in the image's holder.
+   *  - Diff delete: the `.diff-delete` class is on the image's holder (deleted figure), or the image
+   *    is wrapped in `<span class="diff-delete">` (inline image).
    */
+  .ProseMirror figure [data-figure-content] {
+    position: relative;
+  }
   .ProseMirror
     figure:is(
       .ProseMirror-selectednode,
       :has(.ProseMirror-selectednode)
     )::after,
   .ProseMirror figure.diff-insert::after,
-  .ProseMirror figure:has(.diff-insert)::after,
+  .ProseMirror figure [data-figure-content]:has(> .diff-insert)::after,
   .ProseMirror figure.diff-modify::after,
-  .ProseMirror figure:has(.diff-modify)::after,
-  .ProseMirror .diff-delete > figure::after,
+  .ProseMirror figure [data-figure-content]:has(> .diff-modify)::after,
+  .ProseMirror figure [data-figure-content].diff-delete::after,
   .ProseMirror
     figure
     [data-figure-content]
@@ -307,15 +313,20 @@
     figure:is(.ProseMirror-selectednode, :has(.ProseMirror-selectednode)) {
     --figure-overlay: rgb(0 0 0 / 0.25); /* selection */
   }
+  /* We add our own overlay to a selected figure, so we hide the browser's
+   * highlight on the caption's text. */
+  .ProseMirror figure.ProseMirror-selectednode *::selection {
+    background: transparent;
+  }
   .ProseMirror figure.diff-insert,
-  .ProseMirror figure:has(.diff-insert) {
+  .ProseMirror figure [data-figure-content]:has(> .diff-insert) {
     --figure-overlay: rgb(34 197 94 / 0.3); /* Tailwind green-500/30 */
   }
   .ProseMirror figure.diff-modify,
-  .ProseMirror figure:has(.diff-modify) {
+  .ProseMirror figure [data-figure-content]:has(> .diff-modify) {
     --figure-overlay: rgb(168 85 247 / 0.3); /* Tailwind purple-500/30 */
   }
-  .ProseMirror .diff-delete > figure,
+  .ProseMirror figure [data-figure-content].diff-delete,
   .ProseMirror
     figure
     [data-figure-content]
@@ -326,7 +337,7 @@
   /* Delete widgets nested inside an insert/modify figure must paint above the
    * host's overlay (own stacking context), else the host tint covers them.
    * The inline-image span also needs to be a box so its own ::after shows. */
-  .ProseMirror figure > [data-figure-content] > .diff-delete {
+  .ProseMirror figure [data-figure-content] > .diff-delete {
     position: relative;
     z-index: 1;
   }

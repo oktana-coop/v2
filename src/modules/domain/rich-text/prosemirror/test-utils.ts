@@ -21,6 +21,19 @@ export const figureWith = ({ src }: { src: string }): Node =>
 export const para = (text?: string): Node =>
   schema.node('paragraph', null, text ? [schema.text(text)] : []);
 
+// An empty `caption` gives a caption without text.
+export const figureWithCaption = ({
+  src,
+  caption,
+}: {
+  src: string;
+  caption: string;
+}): Node =>
+  schema.node('figure', null, [
+    schema.node('figure_content', null, [image({ src })]),
+    schema.node('caption', null, [para(caption)]),
+  ]);
+
 export const hr = (): Node => schema.node('horizontal_rule');
 
 export const rawBlock = ({

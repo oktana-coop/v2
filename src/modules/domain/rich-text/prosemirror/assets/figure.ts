@@ -1,4 +1,4 @@
-import { type Node, type Schema } from 'prosemirror-model';
+import { type Node, type ResolvedPos, type Schema } from 'prosemirror-model';
 import {
   type Command,
   type EditorState,
@@ -12,20 +12,30 @@ import { type EditorView } from 'prosemirror-view';
 import { type DocumentAsset } from '../../models';
 import { transactionsMayHaveRemovedContent } from '../transactions';
 
-// Backspace at the start of a textblock immediately after a figure deletes the figure.
+export const hasCaption = (figure: Node): boolean =>
+  figure.lastChild?.type.name === 'caption';
+
+export const isInCaption = ($pos: ResolvedPos): boolean =>
+  $pos.depth > 0 && $pos.node(-1).type.name === 'caption';
+
+// Backspace at the start of a textblock immediately after a figure without a
+// caption deletes the figure.
 export const deleteFigureBeforeCursor: Command = (state, dispatch) => {
   const { $from, empty } = state.selection;
-  if (!empty || $from.parentOffset !== 0) return false;
+  const cursorIsAtBlockStart = empty && $from.parentOffset === 0;
+  if (!cursorIsAtBlockStart) return false;
 
-  const nodeBefore = state.doc.resolve($from.before()).nodeBefore;
-  if (!nodeBefore || nodeBefore.type.name !== 'figure') return false;
+  const blockBefore = state.doc.resolve($from.before()).nodeBefore;
+  const figureWithoutCaptionIsBefore =
+    blockBefore?.type.name === 'figure' && !hasCaption(blockBefore);
+  if (!figureWithoutCaptionIsBefore) return false;
 
   if (dispatch) {
     const figureNodeEnd = $from.before();
 
     dispatch(
       state.tr
-        .delete(figureNodeEnd - nodeBefore.nodeSize, figureNodeEnd)
+        .delete(figureNodeEnd - blockBefore.nodeSize, figureNodeEnd)
         .scrollIntoView()
     );
   }
@@ -68,24 +78,29 @@ const isFigureContentEmpty = ({
   );
 };
 
+type FigureWithPos = { figure: Node; pos: number };
+
+export const findFigures = (doc: Node): FigureWithPos[] => {
+  const figures: FigureWithPos[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name !== 'figure') return !node.isTextblock;
+    figures.push({ figure: node, pos });
+    // Don't descend into figures.
+    return false;
+  });
+  return figures;
+};
+
 const findEmptyFigureRanges = ({
   doc,
   schema,
 }: {
   doc: Node;
   schema: Schema;
-}): Array<{ from: number; to: number }> => {
-  const emptyFigureRanges: Array<{ from: number; to: number }> = [];
-  doc.descendants((node, pos) => {
-    if (node.type !== schema.nodes.figure) return true;
-    if (isFigureContentEmpty({ figure: node, schema })) {
-      emptyFigureRanges.push({ from: pos, to: pos + node.nodeSize });
-    }
-    // Don't descend into figures.
-    return false;
-  });
-  return emptyFigureRanges;
-};
+}): Array<{ from: number; to: number }> =>
+  findFigures(doc)
+    .filter(({ figure }) => isFigureContentEmpty({ figure, schema }))
+    .map(({ figure, pos }) => ({ from: pos, to: pos + figure.nodeSize }));
 
 /**
  * Drops figures whose body has no image after a transaction. Deleting an image
@@ -111,16 +126,17 @@ export const removeEmptyFiguresPlugin = (schema: Schema) =>
   });
 
 // The figure a selection points at, whether the figure node itself is
-// selected or the selection sits somewhere inside it. Returns null when no
-// figure is in scope.
+// selected or the selection sits somewhere inside it, as a cursor in its
+// caption does. Returns null when no figure is in scope.
 const findSelectedFigure = ({
   selection,
 }: {
   selection: Selection;
 }): { pos: number; size: number } | null => {
-  if (!(selection instanceof NodeSelection)) return null;
-
-  if (selection.node.type.name === 'figure') {
+  if (
+    selection instanceof NodeSelection &&
+    selection.node.type.name === 'figure'
+  ) {
     return { pos: selection.from, size: selection.node.nodeSize };
   }
 
@@ -128,15 +144,18 @@ const findSelectedFigure = ({
   for (let depth = $from.depth; depth >= 0; depth--) {
     const node = $from.node(depth);
     if (node.type.name === 'figure') {
-      return { pos: $from.before(depth), size: node.nodeSize };
+      const pos = $from.before(depth);
+      const selectionEndsInFigure = selection.to < pos + node.nodeSize;
+      return selectionEndsInFigure ? { pos, size: node.nodeSize } : null;
     }
   }
   return null;
 };
 
-// Enter while a figure is selected should drop the cursor into a paragraph
-// immediately below the figure. If a paragraph already lives there we just
-// move the cursor to it; otherwise we insert a new empty paragraph.
+// Enter while a figure is selected, or with the cursor in its caption, should
+// drop the cursor into a paragraph immediately below the figure. If a
+// paragraph already lives there we just move the cursor to it; otherwise we
+// insert a new empty paragraph.
 export const moveToParagraphAfterSelectedFigure: Command = (
   state,
   dispatch
@@ -192,7 +211,6 @@ export const insertFigure =
 
     if (dispatch) {
       const { $from } = state.selection;
-      const insertPos = $from.before();
 
       const imageNode = image.create({ src, alt, title });
       const figureContentNode = figure_content.create(null, imageNode);
@@ -202,7 +220,13 @@ export const insertFigure =
         .replaceRangeWith($from.before(), $from.after(), figureNode)
         .scrollIntoView();
 
-      tr.setSelection(NodeSelection.create(tr.doc, insertPos));
+      // The figure takes the paragraph's place, or goes below it where the
+      // paragraph's parent can't hold a figure in its place. Either way, it
+      // ends where the replaced range ends.
+      const figureEnd = tr.mapping.map($from.after());
+      tr.setSelection(
+        NodeSelection.create(tr.doc, figureEnd - figureNode.nodeSize)
+      );
       dispatch(tr);
     }
 

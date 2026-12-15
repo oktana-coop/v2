@@ -4,6 +4,8 @@ import { EditorView, type NodeView } from 'prosemirror-view';
 import { codeBlock as codeBlockClasses } from '../../../../../renderer/src/components/rich-text-editing/blocks';
 import { codeBlockLanguageNames, codeBlockLanguages } from '../../constants';
 
+// TODO: Render the language select with React, mounted as the figure's
+// controls are.
 const createSelectElement = (initialValue: string) => {
   // Wrapper for select + caret
   const selectWrapper = document.createElement('div');

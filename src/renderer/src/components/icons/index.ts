@@ -5,6 +5,7 @@ export { AlignRightIcon } from './AlignRight';
 export { ArrowLongRight } from './ArrowLongRight';
 export { BranchIcon } from './Branch';
 export { BulletListIcon } from './BulletList';
+export { CaptionIcon } from './Caption';
 export { CheckIcon } from './Check';
 export { ChevronDownIcon } from './ChevronDown';
 export { ChevronUpIcon } from './ChevronUp';

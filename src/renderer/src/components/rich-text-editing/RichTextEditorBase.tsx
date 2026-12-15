@@ -83,6 +83,12 @@ const {
   deleteFigureBeforeCursor,
   deleteFigureAfterCursor,
   moveToParagraphAfterSelectedFigure,
+  moveToCaptionEndBeforeCursor,
+  removeEmptyCaptionAtCursor,
+  selectFigureFromCaptionStart,
+  removeBlankCaptionsPlugin,
+  selectWholeFigurePlugin,
+  captionPlaceholderPlugin,
   pickAndInsertFigure,
   placeholderPlugin,
   assetsPlugin,
@@ -200,7 +206,12 @@ export const RichTextEditorBase = ({
     // Must come before `notesPlugin`, which installs a `handleKeyDown`
     // for Backspace/Delete that falls back to PM's default chain.
     keymap({
-      Backspace: deleteFigureBeforeCursor,
+      Backspace: chainCommands(
+        moveToCaptionEndBeforeCursor,
+        deleteFigureBeforeCursor,
+        removeEmptyCaptionAtCursor,
+        selectFigureFromCaptionStart
+      ),
       Delete: deleteFigureAfterCursor,
       // `baseKeymap`'s Enter, with `splitBlockWithoutDuplicateIds` in place of `splitBlock`.
       Enter: chainCommands(
@@ -234,6 +245,9 @@ export const RichTextEditorBase = ({
     moveCursorToNextBlockOnInsertionPlugin(schema),
     ensureTrailingSpaceAfterAtomPlugin(),
     removeEmptyFiguresPlugin(schema),
+    removeBlankCaptionsPlugin(),
+    selectWholeFigurePlugin(),
+    captionPlaceholderPlugin('Write a caption…'),
     metadataEditingPlugin({
       normalizeFrontMatter,
       onError: (error) => console.error(error),

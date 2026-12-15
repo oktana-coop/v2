@@ -29,9 +29,14 @@ export const noteContent = 'block text-sm mb-4';
 export const horizontalRule =
   'py-2 mb-4 border-0 text-gray-200 dark:text-gray-700 bg-[linear-gradient(currentcolor,currentcolor)] bg-no-repeat bg-center bg-[length:100%_1px] [&.ProseMirror-selectednode]:bg-black/5 dark:[&.ProseMirror-selectednode]:bg-white/10 [&.ProseMirror-selectednode]:outline-none';
 
-// PM appends a `ProseMirror-trailingBreak` <br> we don't need.
+// PM appends a `ProseMirror-trailingBreak` <br> after the image, which we don't need.
+// An empty caption keeps its own, which gives it its height.
+// PM's separator after the image takes a line's height, which would keep a
+// caption away from the image.
 // Selection and diff styles are defined in CSS.
 export const figure =
-  'block relative mb-4 [&_.ProseMirror-trailingBreak]:hidden';
+  'block relative mb-4 [&_[data-figure-content]_.ProseMirror-trailingBreak]:hidden [&:has(figcaption)_[data-figure-content]]:leading-[0]';
 
-export const caption = 'block text-sm text-neutral-600 dark:text-neutral-400';
+// The paragraph a caption holds takes the caption's size and has no margin of its own.
+export const caption =
+  'block mt-2 text-sm text-neutral-600 dark:text-neutral-400 [&>p]:mb-0 [&>p]:text-sm/6';

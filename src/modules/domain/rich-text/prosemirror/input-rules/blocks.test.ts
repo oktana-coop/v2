@@ -4,14 +4,21 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 
 import { schema } from '../schema';
-import { doc, para } from '../test-utils';
-import { headingRule } from './blocks';
+import { doc, figureWithCaption, para } from '../test-utils';
+import { headingRule, horizontalRuleRule } from './blocks';
 
 const viewWith = (children: Node[]) => {
   const view = new EditorView(document.createElement('div'), {
     state: EditorState.create({
       doc: doc(children),
-      plugins: [inputRules({ rules: [headingRule(schema.nodes.heading, 6)] })],
+      plugins: [
+        inputRules({
+          rules: [
+            headingRule(schema.nodes.heading, 6),
+            horizontalRuleRule(schema.nodes.horizontal_rule),
+          ],
+        }),
+      ],
     }),
   });
   onTestFinished(() => view.destroy());
@@ -80,5 +87,29 @@ describe('headingRule', () => {
       classes: [],
       attributes: [],
     });
+  });
+});
+
+describe('horizontalRuleRule', () => {
+  it('makes a paragraph holding `---` a horizontal rule', () => {
+    const view = viewWith([para(), para('below')]);
+
+    typeAt({ view, pos: 1, text: '---' });
+
+    expect(view.state.doc.child(0).type.name).toBe('horizontal_rule');
+  });
+
+  it("keeps `---` as text in a figure's caption", () => {
+    const view = viewWith([
+      figureWithCaption({ src: 'a.jpg', caption: '' }),
+      para('below'),
+    ]);
+
+    // The empty caption's paragraph holds position 6.
+    typeAt({ view, pos: 6, text: '---' });
+
+    const figure = view.state.doc.child(0);
+    expect(figure.type.name).toBe('figure');
+    expect(figure.lastChild?.textContent).toBe('---');
   });
 });

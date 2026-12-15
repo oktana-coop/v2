@@ -21,7 +21,9 @@ export class FigureView implements NodeView {
     this.getPos = getPos;
 
     this.dom = document.createElement('figure');
-    this.dom.className = figureClasses;
+    // `group/figure` lets the figure controls (e.g. the caption icon button)
+    // show while the figure is hovered or selected.
+    this.dom.className = `${figureClasses} group/figure`;
     // Render the figure's children (image, caption) directly into <figure>; no wrapper needed.
     this.contentDOM = this.dom;
   }

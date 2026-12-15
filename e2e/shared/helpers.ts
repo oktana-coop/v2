@@ -1,7 +1,13 @@
-import { ElectronApplication, expect, Page } from '@playwright/test';
+import {
+  ElectronApplication,
+  expect,
+  type Locator,
+  Page,
+} from '@playwright/test';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import * as zlib from 'zlib';
 
 /**
  * Returns the platform-appropriate modifier key for keyboard shortcuts.
@@ -528,9 +534,9 @@ export const focusParagraph = async ({
 }: {
   window: Page;
 }): Promise<void> => {
-  // TODO: clicking `.ProseMirror p` directly doesn't move the ProseMirror
-  // cursor into the paragraph — it stays at the beginning of the document.
-  // Using ArrowDown as a workaround until we understand why.
+  // TODO: Click the paragraph once a plain click inside the editor moves the
+  // cursor. The editor's wrapper refocuses the editor on every click, which
+  // leaves the cursor at the beginning of the document, so ArrowDown is used.
   await window.locator('.ProseMirror').click();
   await window.keyboard.press('ArrowDown');
 };
@@ -1230,4 +1236,62 @@ export const insertImageFromToolbar = async (window: Page): Promise<void> => {
   await clickToolbarButton({ window, label: 'Image' });
   await window.waitForSelector('.ProseMirror figure img', { timeout: 2_000 });
   await window.waitForTimeout(300);
+};
+
+// A gray PNG of the given size, for specs that need an image with real dimensions.
+export const grayPng = ({
+  width,
+  height,
+}: {
+  width: number;
+  height: number;
+}): Buffer => {
+  const chunk = ({ type, data }: { type: string; data: Buffer }): Buffer => {
+    const typeAndData = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const checksum = Buffer.alloc(4);
+    checksum.writeUInt32BE(zlib.crc32(typeAndData));
+    return Buffer.concat([length, typeAndData, checksum]);
+  };
+
+  // Width and height, then 8 bits per pixel. The zero bytes after it stand for
+  // grayscale and no interlacing.
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.writeUInt8(8, 8);
+
+  // Each row is a filter byte (none) followed by one gray byte per pixel.
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width, 0x88)]);
+  const rows = Buffer.concat(Array.from({ length: height }, () => row));
+
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk({ type: 'IHDR', data: header }),
+    chunk({ type: 'IDAT', data: zlib.deflateSync(rows) }),
+    chunk({ type: 'IEND', data: Buffer.alloc(0) }),
+  ]);
+};
+
+// Clicks to put the rich-text editor's cursor at a place. The button is held
+// for a moment, as a person holds it: after an instant click the editor keeps
+// the cursor where it was.
+// TODO: Use a plain click once the editor's wrapper in `RichTextEditorBase.tsx`
+// no longer refocuses the editor on a click inside it.
+export const clickToPlaceCursor = async ({
+  target,
+}: {
+  target: Locator;
+}): Promise<void> => {
+  await target.click({ delay: 100 });
+};
+
+// ProseMirror gives this class to a node that is selected as a whole.
+export const expectNodeToBeSelected = async ({
+  node,
+}: {
+  node: Locator;
+}): Promise<void> => {
+  await expect(node).toHaveClass(/ProseMirror-selectednode/);
 };

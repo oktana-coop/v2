@@ -5,6 +5,7 @@ import {
 } from 'prosemirror-inputrules';
 import { NodeType } from 'prosemirror-model';
 
+import { isInCaption } from '../assets/figure';
 import { attrsIfHeading } from '../headings';
 
 export const headingRule = (nodeType: NodeType, maxLevel: number) =>
@@ -64,6 +65,11 @@ export const horizontalRuleRule = (nodeType: NodeType) =>
     // content after the cursor. Without this guard, typing `---` at the start
     // of a non-empty paragraph would also fire and wipe the trailing content.
     if (end - start !== $start.parent.content.size) {
+      return null;
+    }
+
+    // `---` typed in a caption stays in the caption.
+    if (isInCaption($start)) {
       return null;
     }
 

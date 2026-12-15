@@ -5,6 +5,8 @@ import { useCallback, useContext, useEffect, useRef } from 'react';
 
 import { prosemirror } from '../../../../modules/domain/rich-text';
 import { ProseMirrorContext } from '../../../../modules/domain/rich-text/react/prosemirror-context';
+import { FigureControls } from './FigureControls';
+import { useNodeViewControls } from './use-node-view-controls';
 
 const { schema, registerNodeViews } = prosemirror;
 
@@ -38,6 +40,7 @@ export const ProseMirrorEditor = ({
   const editorViewRef = useRef<EditorView | null>(null);
   const { setView, clearViewIfCurrent, onViewStateChange } =
     useContext(ProseMirrorContext);
+  const figureControls = useNodeViewControls(FigureControls);
 
   const replaceState = useCallback(
     ({ view, state }: { view: EditorView; state: EditorState }) => {
@@ -75,7 +78,9 @@ export const ProseMirrorEditor = ({
 
     const editorView = new EditorView(editorRoot.current, {
       state,
-      nodeViews: registerNodeViews(),
+      nodeViews: registerNodeViews({
+        mountFigureControls: figureControls.mount,
+      }),
       dispatchTransaction: (tx: Transaction) => {
         const newState = editorView.state.apply(tx);
         replaceState({ view: editorView, state: newState });
@@ -114,10 +119,13 @@ export const ProseMirrorEditor = ({
   }, [rebuildPlugins, replaceState]);
 
   return (
-    <div
-      className="editor min-w-0 flex-auto font-editor"
-      id="editor"
-      ref={editorRoot}
-    />
+    <>
+      <div
+        className="editor min-w-0 flex-auto font-editor"
+        id="editor"
+        ref={editorRoot}
+      />
+      {figureControls.portals}
+    </>
   );
 };

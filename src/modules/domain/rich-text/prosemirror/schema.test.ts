@@ -1,7 +1,19 @@
-import { DOMParser, DOMSerializer, type Node } from 'prosemirror-model';
+import {
+  DOMParser,
+  DOMSerializer,
+  Fragment,
+  type Node,
+} from 'prosemirror-model';
 
 import { schema } from './schema';
-import { doc, rawBlock } from './test-utils';
+import {
+  doc,
+  figureWith,
+  figureWithCaption,
+  heading,
+  para,
+  rawBlock,
+} from './test-utils';
 
 const roundTripThroughDOM = (input: Node): Node => {
   const container = document.createElement('div');
@@ -174,5 +186,37 @@ describe('Pandoc attributes', () => {
     const parsed = parseHTML(heading.outerHTML);
 
     expect(parsed.child(0).attrs.attributes).toEqual([]);
+  });
+});
+
+describe('caption', () => {
+  it('holds one paragraph', () => {
+    const { caption } = schema.nodes;
+
+    expect(caption.validContent(Fragment.from([para('one')]))).toBe(true);
+    expect(
+      caption.validContent(Fragment.from([para('one'), para('two')]))
+    ).toBe(false);
+    expect(
+      caption.validContent(Fragment.from([heading({ text: 'one' })]))
+    ).toBe(false);
+  });
+});
+
+describe('figure', () => {
+  it('parses back from its DOM with its image', () => {
+    const input = doc([figureWith({ src: 'a.jpg' })]);
+
+    const parsed = roundTripThroughDOM(input);
+
+    expect(parsed.eq(input)).toBe(true);
+  });
+
+  it('parses back from its DOM with its caption', () => {
+    const input = doc([figureWithCaption({ src: 'a.jpg', caption: 'Cap' })]);
+
+    const parsed = roundTripThroughDOM(input);
+
+    expect(parsed.eq(input)).toBe(true);
   });
 });
