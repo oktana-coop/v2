@@ -556,6 +556,17 @@ export const RichTextEditorBase = ({
     }
   };
 
+  const handleEditorAreaClick = (ev: React.MouseEvent<HTMLDivElement>) => {
+    if (!view) return;
+
+    // ProseMirror handles a click inside the editor itself. Focusing here too
+    // would undo the cursor move of a quick click.
+    const clickIsInsideEditor = view.dom.contains(ev.target as HTMLElement);
+    if (clickIsInsideEditor) return;
+
+    view.focus();
+  };
+
   if (!seed) {
     return <LongTextSkeleton />;
   }
@@ -564,7 +575,7 @@ export const RichTextEditorBase = ({
     <>
       <div
         className="flex flex-auto p-4 outline-none"
-        onClick={() => view?.focus()}
+        onClick={handleEditorAreaClick}
       >
         <ProseMirrorEditor
           seed={seed}

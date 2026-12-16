@@ -4,6 +4,7 @@ import path from 'path';
 import { expect, test } from '../shared/fixtures';
 import { initRepositoryWithCommit } from '../shared/git';
 import {
+  clickInRichTextEditor,
   documentEndKey,
   documentStartKey,
   lineEndKey,
@@ -303,12 +304,17 @@ test.describe('convergence under sync latency', () => {
         'uranus',
         'neptune',
       ];
-      for (const token of tokens) {
-        await typeInRichTextEditorSlowly({
-          window: alice.window,
-          text: ` ${token}`,
-          delay: 40,
-        });
+      const [firstToken, ...remainingTokens] = tokens;
+      await typeInRichTextEditorSlowly({
+        window: alice.window,
+        text: ` ${firstToken}`,
+        delay: 40,
+      });
+      await sleep(450);
+      // The cursor stays where the first word left it: a click per word would
+      // move it once the heading is long enough to wrap.
+      for (const token of remainingTokens) {
+        await alice.window.keyboard.type(` ${token}`, { delay: 40 });
         await sleep(450);
       }
 
@@ -437,9 +443,9 @@ test.describe('convergence under sync latency', () => {
       const aliceEditor = aliceWindow.locator('.ProseMirror');
       const bobEditor = bob.window.locator('.ProseMirror');
 
-      await aliceEditor.click();
+      await clickInRichTextEditor({ target: aliceEditor });
       await aliceWindow.keyboard.press(documentEndKey);
-      await bobEditor.click();
+      await clickInRichTextEditor({ target: bobEditor });
       await bob.window.keyboard.press(documentStartKey);
       await bob.window.keyboard.press(lineEndKey);
 

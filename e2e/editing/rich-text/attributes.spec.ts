@@ -1,7 +1,11 @@
 import fs from 'fs';
 
 import { expect, test } from '../../shared/fixtures';
-import { expectFileToContain, lineEndKey } from '../../shared/helpers';
+import {
+  clickInRichTextEditor,
+  expectFileToContain,
+  lineEndKey,
+} from '../../shared/helpers';
 import { writeAndOpenHelloMd } from './helpers';
 
 test.describe('attributes', () => {
@@ -19,7 +23,7 @@ test.describe('attributes', () => {
       markdown: `# Hello${contentAfterTitle}`,
     });
 
-    await window.locator('.ProseMirror').click();
+    await clickInRichTextEditor({ target: window.locator('.ProseMirror h1') });
     await window.keyboard.press(lineEndKey);
     await window.keyboard.type(' edited');
 
@@ -41,7 +45,9 @@ test.describe('attributes', () => {
       markdown: '## Setup {#setup}\n\n## Install\n',
     });
 
-    await window.locator('.ProseMirror').click();
+    await clickInRichTextEditor({
+      target: window.locator('.ProseMirror h2').first(),
+    });
     await window.keyboard.press(lineEndKey);
     await window.keyboard.type(' renamed');
     await window.keyboard.press('ArrowDown');
@@ -66,7 +72,7 @@ test.describe('attributes', () => {
       markdown: '# Hello\n\n## Install\n\nSee [Install].\n',
     });
 
-    await window.locator('.ProseMirror').click();
+    await clickInRichTextEditor({ target: window.locator('.ProseMirror h1') });
     await window.keyboard.press(lineEndKey);
     await window.keyboard.type(' edited');
 

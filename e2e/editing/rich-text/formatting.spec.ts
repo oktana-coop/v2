@@ -1,10 +1,10 @@
-import { Page } from '@playwright/test';
-
 import { expect, test } from '../../shared/fixtures';
 import {
   clearRichTextEditor,
+  clickInRichTextEditor,
   clickToolbarButton,
   focusAndTypeInRichTextEditor,
+  focusParagraph,
   modKey,
   openEditorToolbar,
 } from '../../shared/helpers';
@@ -15,14 +15,6 @@ import {
 } from './helpers';
 
 test.describe('toolbar interactions', () => {
-  // TODO: clicking `.ProseMirror p` directly doesn't move the ProseMirror
-  // cursor into the paragraph — it stays at the beginning of the document.
-  // Using ArrowDown as a workaround until we understand why.
-  const focusParagraph = async (window: Page) => {
-    await window.locator('.ProseMirror').click();
-    await window.keyboard.press('ArrowDown');
-  };
-
   test('bold button makes text bold', async ({
     electronApp,
     window,
@@ -31,7 +23,7 @@ test.describe('toolbar interactions', () => {
     await setupEditor({ electronApp, window, testProjectDir });
     await openEditorToolbar({ window });
 
-    await focusParagraph(window);
+    await focusParagraph({ window });
     await window.keyboard.press('Home');
     await window.keyboard.press('Shift+End');
 
@@ -50,7 +42,7 @@ test.describe('toolbar interactions', () => {
     await setupEditor({ electronApp, window, testProjectDir });
     await openEditorToolbar({ window });
 
-    await focusParagraph(window);
+    await focusParagraph({ window });
     await window.keyboard.press('Home');
     await window.keyboard.press('Shift+End');
 
@@ -69,7 +61,7 @@ test.describe('toolbar interactions', () => {
     await setupEditor({ electronApp, window, testProjectDir });
     await openEditorToolbar({ window });
 
-    await focusParagraph(window);
+    await focusParagraph({ window });
     await window.keyboard.press('Home');
     await window.keyboard.press('Shift+End');
 
@@ -88,7 +80,7 @@ test.describe('toolbar interactions', () => {
     await setupEditor({ electronApp, window, testProjectDir });
     await openEditorToolbar({ window });
 
-    await focusParagraph(window);
+    await focusParagraph({ window });
 
     await window.locator('[data-slot="control"]').click();
     await window.getByRole('option', { name: 'Heading 1' }).click();
@@ -112,7 +104,7 @@ test.describe('toolbar interactions', () => {
     });
     await openEditorToolbar({ window });
 
-    await window.locator('.ProseMirror').click();
+    await clickInRichTextEditor({ target: window.locator('.ProseMirror h2') });
 
     await window.locator('[data-slot="control"]').click();
     await window.getByRole('option', { name: 'Heading 3' }).click();
@@ -133,7 +125,7 @@ test.describe('toolbar interactions', () => {
     await setupEditor({ electronApp, window, testProjectDir });
     await openEditorToolbar({ window });
 
-    await focusParagraph(window);
+    await focusParagraph({ window });
 
     await window.locator('[data-slot="control"]').click();
     await window.getByRole('option', { name: 'Code Block' }).click();
@@ -151,7 +143,7 @@ test.describe('toolbar interactions', () => {
     await setupEditor({ electronApp, window, testProjectDir });
     await openEditorToolbar({ window });
 
-    await focusParagraph(window);
+    await focusParagraph({ window });
     await clickToolbarButton({ window, label: 'Bullet List' });
 
     await expect(window.locator('.ProseMirror ul')).toContainText(
@@ -167,7 +159,7 @@ test.describe('toolbar interactions', () => {
     await setupEditor({ electronApp, window, testProjectDir });
     await openEditorToolbar({ window });
 
-    await focusParagraph(window);
+    await focusParagraph({ window });
     await clickToolbarButton({ window, label: 'Ordered List' });
 
     await expect(window.locator('.ProseMirror ol')).toContainText(
@@ -183,7 +175,7 @@ test.describe('toolbar interactions', () => {
     await setupEditor({ electronApp, window, testProjectDir });
     await openEditorToolbar({ window });
 
-    await focusParagraph(window);
+    await focusParagraph({ window });
     await clickToolbarButton({ window, label: 'Quote' });
 
     await expect(window.locator('.ProseMirror blockquote')).toContainText(

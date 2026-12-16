@@ -9,6 +9,7 @@ import path from 'path';
 import { expect, test } from '../shared/fixtures';
 import {
   clearRichTextEditor,
+  clickInRichTextEditor,
   clickToolbarButton,
   commitChanges,
   enableShowDiff,
@@ -204,7 +205,7 @@ test.describe('diff annotations in a rich-text document', () => {
     await commitChanges({ window, message: 'before heading change' });
 
     // Change heading from H1 to H2 via block select dropdown
-    await window.locator('.ProseMirror h1').click();
+    await clickInRichTextEditor({ target: window.locator('.ProseMirror h1') });
     await window.locator('[data-slot="control"]').click();
     await window.getByRole('option', { name: 'Heading 2' }).click();
     await commitChanges({ window, message: 'after heading change' });

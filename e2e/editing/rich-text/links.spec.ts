@@ -1,6 +1,7 @@
 import { expect, test } from '../../shared/fixtures';
 import {
   clearRichTextEditor,
+  clickInRichTextEditor,
   clickToolbarButton,
   getRichTextEditorHTML,
   modKey,
@@ -45,7 +46,9 @@ test.describe('links', () => {
     await setupEditor({ electronApp, window, testProjectDir });
     await openEditorToolbar({ window });
 
-    await window.locator('.ProseMirror p').first().click();
+    await clickInRichTextEditor({
+      target: window.locator('.ProseMirror p').first(),
+    });
     await window.keyboard.press('Home');
     await window.keyboard.press('Shift+End');
     await clickToolbarButton({ window, label: 'Link' });
@@ -151,7 +154,7 @@ test.describe('links', () => {
     });
 
     const link = window.locator('.ProseMirror a');
-    await window.locator('.ProseMirror').click();
+    await clickInRichTextEditor({ target: window.locator('.ProseMirror') });
     await link.click();
     await window.waitForTimeout(300);
 

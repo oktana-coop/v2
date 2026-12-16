@@ -2,6 +2,7 @@ import fs from 'fs';
 
 import { expect, test } from '../../../shared/fixtures';
 import {
+  clickInRichTextEditor,
   focusAndTypeInRichTextEditor,
   modKey,
   pressRedo,
@@ -31,7 +32,7 @@ test.describe("undo and redo of a rich-text document's metadata", () => {
       .poll(() => fs.readFileSync(helloPath, 'utf8'))
       .toContain('draft: false');
 
-    await window.locator('.ProseMirror').click();
+    await clickInRichTextEditor({ target: window.locator('.ProseMirror') });
     await pressUndo({ window });
 
     await expect(window.locator('.ProseMirror h1')).toHaveText('Hello');

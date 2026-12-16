@@ -6,7 +6,7 @@ import { type Page } from '@playwright/test';
 import { expect, test } from '../../shared/fixtures';
 import {
   clearRichTextEditor,
-  clickToPlaceCursor,
+  clickInRichTextEditor,
   expectFigureImageRendered,
   expectFileToContain,
   expectNodeToBeSelected,
@@ -69,13 +69,7 @@ test.describe('figure', () => {
     if (!figureBox) return;
     await window.mouse.click(
       figureBox.x + 20,
-      figureBox.y + figureBox.height + 20,
-      // Held for a moment, as a person holds it: after an instant click the
-      // editor keeps the cursor where it was.
-      // TODO: Use a plain click once the editor's wrapper in
-      // `RichTextEditorBase.tsx` no longer refocuses the editor on a click
-      // inside it.
-      { delay: 100 }
+      figureBox.y + figureBox.height + 20
     );
     await window.keyboard.type('typed below figure');
 
@@ -203,7 +197,7 @@ test.describe('figure caption', () => {
     await caption.click({ clickCount: 3 });
     await window.keyboard.press('Backspace');
     await expect(caption).toContainText('Write a caption…');
-    await clickToPlaceCursor({
+    await clickInRichTextEditor({
       target: window.locator('.ProseMirror figure + p'),
     });
 
@@ -287,7 +281,7 @@ test.describe('figure caption', () => {
     await expectNodeToBeSelected({ node: figures });
     await window.keyboard.press(`${modKey}+c`);
     // The empty paragraph the editor keeps below a figure that ends the document.
-    await clickToPlaceCursor({
+    await clickInRichTextEditor({
       target: window.locator('.ProseMirror figure + p'),
     });
     await window.keyboard.press(`${modKey}+v`);
@@ -318,7 +312,7 @@ test.describe('Backspace around a figure', () => {
     await expect(figure).toHaveCount(1);
 
     // The empty paragraph the editor keeps below a figure that ends the document.
-    await clickToPlaceCursor({
+    await clickInRichTextEditor({
       target: window.locator('.ProseMirror figure + p'),
     });
 
@@ -339,7 +333,7 @@ test.describe('Backspace around a figure', () => {
     });
 
     // The empty paragraph the editor keeps below a figure that ends the document.
-    await clickToPlaceCursor({
+    await clickInRichTextEditor({
       target: window.locator('.ProseMirror figure + p'),
     });
     await window.keyboard.press('Backspace');

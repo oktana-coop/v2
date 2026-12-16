@@ -1,6 +1,7 @@
 import { expect, test } from '../../shared/fixtures';
 import {
   clearRichTextEditor,
+  clickInRichTextEditor,
   expectErrorNotification,
   modKey,
   pasteMarkdown,
@@ -106,7 +107,7 @@ test.describe('copies of content with ids', () => {
       markdown: markdownWithAttributes,
     });
 
-    await window.locator('.ProseMirror').click();
+    await clickInRichTextEditor({ target: window.locator('.ProseMirror') });
     await window.keyboard.press(`${modKey}+a`);
     await window.keyboard.press(`${modKey}+c`);
     // Over the selection, so the caret is left at the end of the document.

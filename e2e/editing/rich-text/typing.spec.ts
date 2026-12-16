@@ -1,7 +1,9 @@
 import { expect, test } from '../../shared/fixtures';
 import {
   clearRichTextEditor,
+  clickInRichTextEditor,
   focusAndTypeInRichTextEditor,
+  typeInEditor,
   typeInRichTextEditorSlowly,
 } from '../../shared/helpers';
 import {
@@ -39,12 +41,15 @@ test.describe('typing', () => {
 
     await focusAndTypeInRichTextEditor({ window, text: 'First paragraph' });
     await window.keyboard.press('Enter');
-    await focusAndTypeInRichTextEditor({ window, text: 'Second paragraph' });
+    await typeInEditor({ window, text: 'Second paragraph' });
     await window.keyboard.press('Enter');
-    await focusAndTypeInRichTextEditor({ window, text: 'Third paragraph' });
+    await typeInEditor({ window, text: 'Third paragraph' });
 
-    const paragraphs = window.locator('.ProseMirror p');
-    await expect(paragraphs).toHaveCount(3);
+    await expect(window.locator('.ProseMirror p')).toHaveText([
+      'First paragraph',
+      'Second paragraph',
+      'Third paragraph',
+    ]);
   });
 
   test('select all and delete replaces content', async ({
@@ -110,8 +115,8 @@ test.describe('typing', () => {
       markdown: markdownWithAttributes,
     });
 
-    await window.locator('.ProseMirror').click();
-    // Typed before Enter: right after a click, Enter can act where the editor's selection was before it.
+    await clickInRichTextEditor({ target: window.locator('.ProseMirror h2') });
+    await window.keyboard.press('Home');
     await window.keyboard.type('Before');
     await window.keyboard.press('Enter');
 
@@ -185,7 +190,8 @@ test.describe('markdown input rules', () => {
       markdown: markdownWithAttributes,
     });
 
-    await window.locator('.ProseMirror').click();
+    await clickInRichTextEditor({ target: window.locator('.ProseMirror h2') });
+    await window.keyboard.press('Home');
     await window.keyboard.type('### ');
 
     await expect(

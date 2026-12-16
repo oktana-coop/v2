@@ -384,6 +384,33 @@ export const typeInEditor = async ({
   await window.keyboard.type(text);
 };
 
+const clickWithDelay = async ({
+  target,
+}: {
+  target: Locator;
+}): Promise<void> => {
+  await target.click({ delay: 100 });
+};
+
+// ProseMirror syncs its cursor with the browser's late. A click right after
+// the editor gets the focus is undone, and a key right after a click (e.g.
+// Enter) acts at the old position. The pause and the delay avoid both.
+// TODO: Fix this in the editor.
+export const clickInRichTextEditor = async ({
+  target,
+}: {
+  target: Locator;
+}): Promise<void> => {
+  await target.page().waitForTimeout(50);
+  await clickWithDelay({ target });
+};
+
+const firstRichTextBlock = ({ window }: { window: Page }): Locator =>
+  window.locator('.ProseMirror > :first-child');
+
+/**
+ * Types at the end of the line clicked in the document's first block.
+ */
 export const focusAndTypeInRichTextEditor = async ({
   window,
   text,
@@ -391,8 +418,7 @@ export const focusAndTypeInRichTextEditor = async ({
   window: Page;
   text: string;
 }): Promise<void> => {
-  const editor = window.locator('.ProseMirror');
-  await editor.click();
+  await clickInRichTextEditor({ target: firstRichTextBlock({ window }) });
   await window.keyboard.press(lineEndKey);
   await typeInEditor({ window, text });
 };
@@ -410,8 +436,7 @@ export const typeInRichTextEditorSlowly = async ({
   text: string;
   delay?: number;
 }): Promise<void> => {
-  const editor = window.locator('.ProseMirror');
-  await editor.click();
+  await clickInRichTextEditor({ target: firstRichTextBlock({ window }) });
   await window.keyboard.press(lineEndKey);
   await window.keyboard.type(text, { delay });
 };
@@ -424,8 +449,7 @@ export const clearRichTextEditor = async ({
 }: {
   window: Page;
 }): Promise<void> => {
-  const editor = window.locator('.ProseMirror');
-  await editor.click();
+  await clickInRichTextEditor({ target: window.locator('.ProseMirror') });
   await window.keyboard.press(`${modKey}+a`);
   await window.keyboard.press('Backspace');
 };
@@ -526,19 +550,16 @@ export const setupEditorWithText = async ({
 };
 
 /**
- * Focuses the body paragraph (one ArrowDown below the H1); assumes a
- * title-then-paragraph document.
+ * Puts the cursor in the document's first paragraph, by clicking it.
  */
 export const focusParagraph = async ({
   window,
 }: {
   window: Page;
 }): Promise<void> => {
-  // TODO: Click the paragraph once a plain click inside the editor moves the
-  // cursor. The editor's wrapper refocuses the editor on every click, which
-  // leaves the cursor at the beginning of the document, so ArrowDown is used.
-  await window.locator('.ProseMirror').click();
-  await window.keyboard.press('ArrowDown');
+  await clickInRichTextEditor({
+    target: window.locator('.ProseMirror p').first(),
+  });
 };
 
 /**
@@ -1272,19 +1293,6 @@ export const grayPng = ({
     chunk({ type: 'IDAT', data: zlib.deflateSync(rows) }),
     chunk({ type: 'IEND', data: Buffer.alloc(0) }),
   ]);
-};
-
-// Clicks to put the rich-text editor's cursor at a place. The button is held
-// for a moment, as a person holds it: after an instant click the editor keeps
-// the cursor where it was.
-// TODO: Use a plain click once the editor's wrapper in `RichTextEditorBase.tsx`
-// no longer refocuses the editor on a click inside it.
-export const clickToPlaceCursor = async ({
-  target,
-}: {
-  target: Locator;
-}): Promise<void> => {
-  await target.click({ delay: 100 });
 };
 
 // ProseMirror gives this class to a node that is selected as a whole.

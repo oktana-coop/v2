@@ -1,6 +1,7 @@
 import { expect, test } from '../../shared/fixtures';
 import {
   clearRichTextEditor,
+  clickInRichTextEditor,
   clickToolbarButton,
   expectNodeToBeSelected,
   focusAndTypeInRichTextEditor,
@@ -134,7 +135,9 @@ test.describe('horizontal rule', () => {
     await openEditorToolbar({ window });
 
     // hello.md's paragraph has content; click into it
-    await window.locator('.ProseMirror p').first().click();
+    await clickInRichTextEditor({
+      target: window.locator('.ProseMirror p').first(),
+    });
 
     await expect(
       window.getByRole('button', { name: 'Horizontal Rule' })

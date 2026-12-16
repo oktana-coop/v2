@@ -1,5 +1,6 @@
 import { expect, test } from '../../../shared/fixtures';
 import {
+  clickInRichTextEditor,
   modKey,
   openHelloMd,
   openProjectFolder,
@@ -59,7 +60,7 @@ test.describe("editing a rich-text document's metadata as YAML", () => {
     await panel.getByRole('button', { name: 'Edit as YAML' }).click();
     await typeAtEndOfFirstLine({ window, panel, text: '\ndraft: true' });
 
-    await window.locator('.ProseMirror').click();
+    await clickInRichTextEditor({ target: window.locator('.ProseMirror') });
 
     await expect.poll(fileText).toContain('title: Hello\ndraft: true\n');
   });

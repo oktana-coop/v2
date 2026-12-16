@@ -2,6 +2,7 @@ import fs from 'fs';
 
 import { expect, test } from '../../shared/fixtures';
 import {
+  clickInRichTextEditor,
   expectFileToContain,
   focusParagraph,
   lineEndKey,
@@ -41,7 +42,7 @@ test.describe('notes', () => {
       editor.locator('div.note-content[data-note-id="2"]#note-2')
     ).toContainText('note two');
 
-    await editor.click();
+    await clickInRichTextEditor({ target: editor.locator('h1') });
     await window.keyboard.press(lineEndKey);
     await window.keyboard.type(' edited');
 

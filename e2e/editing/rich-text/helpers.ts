@@ -38,6 +38,6 @@ export const writeAndOpenHelloMd = async ({
   return helloPath;
 };
 
-// A heading and a link with Pandoc attributes. The heading comes first, so a click on the editor puts the caret at its start.
+// A heading and a link with Pandoc attributes.
 export const markdownWithAttributes =
   '## Getting started {#setup .intro}\n\nSee the [guide](https://example.com){#guide .external}.\n';

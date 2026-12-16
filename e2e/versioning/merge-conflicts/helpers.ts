@@ -4,6 +4,7 @@ import path from 'path';
 
 import { expect } from '../../shared/fixtures';
 import {
+  clickInRichTextEditor,
   commitChanges,
   createAndSwitchToBranch,
   documentEndKey,
@@ -66,7 +67,7 @@ export const addRowAboveLastTableRow = async ({
   row: string;
 }): Promise<void> => {
   const table = editor(window).locator('pre[data-raw-format="markdown"]');
-  await editor(window).click();
+  await clickInRichTextEditor({ target: editor(window) });
   await window.keyboard.press(documentEndKey);
   // To the start of the last row, from the empty paragraph that the editor keeps after the table.
   await window.keyboard.press('ArrowUp');
