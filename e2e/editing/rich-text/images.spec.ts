@@ -12,6 +12,7 @@ import {
   expectNodeToBeSelected,
   grayPng,
   insertImageFromToolbar,
+  lineEndKey,
   mockPickFile,
   modKey,
   openHelloMd,
@@ -364,5 +365,129 @@ test.describe('Backspace around a figure', () => {
     await expect(figure).toHaveCount(0);
     await expect(window.locator('.ProseMirror')).not.toContainText('a caption');
     await expect(window.locator('.ProseMirror')).toContainText('below');
+  });
+});
+
+test.describe('images written in HTML', () => {
+  const typeAtEndOfTitle = async ({ window }: { window: Page }) => {
+    await clickInRichTextEditor({ target: window.locator('.ProseMirror h1') });
+    await window.keyboard.press(lineEndKey);
+    await window.keyboard.type(' edited');
+  };
+
+  test('a figure of one image opens as a figure, and an edit to its caption saves it as a Markdown image with its attributes', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    const helloPath = await openHelloMdWithPhoto({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown:
+        '<figure>\n  <img src="assets/photo.png" alt="a gray photo" width="200" />\n  <figcaption>an html caption</figcaption>\n</figure>\n',
+    });
+    const figure = window.locator('.ProseMirror figure');
+    const caption = figure.locator('figcaption');
+
+    await expect(caption).toHaveText('an html caption');
+    await expect(figure.locator(figureImage)).toHaveAttribute(
+      'alt',
+      'a gray photo'
+    );
+    await expectFigureImageRendered({ window });
+
+    await clickInRichTextEditor({ target: caption });
+    await window.keyboard.press(lineEndKey);
+    await window.keyboard.type(' edited');
+
+    await expectFileToContain({
+      filePath: helloPath,
+      text: '![an html caption edited](assets/photo.png){alt="a gray photo" width="200"}',
+    });
+  });
+
+  test('a figure of two images opens as a raw block, and an edit elsewhere keeps its HTML', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    const figureHtml =
+      '<figure>\n  <img src="assets/photo.png" /> <img src="assets/photo.png" />\n  <figcaption>two photos</figcaption>\n</figure>';
+    const helloPath = await openHelloMdWithPhoto({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown: `# Hello\n\n${figureHtml}\n`,
+    });
+
+    await expect(
+      window.locator('.ProseMirror pre[data-raw-format="html"]')
+    ).toContainText('<figcaption>two photos</figcaption>');
+    await expect(window.locator('.ProseMirror figure')).toHaveCount(0);
+
+    await typeAtEndOfTitle({ window });
+
+    await expectFileToContain({ filePath: helloPath, text: '# Hello edited' });
+    expect(fs.readFileSync(helloPath, 'utf8')).toBe(
+      `# Hello edited\n\n${figureHtml}\n`
+    );
+  });
+
+  test('an image alone on its line opens as a figure without a caption, and an edit elsewhere saves it as a Markdown image with its alt', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    const helloPath = await openHelloMdWithPhoto({
+      electronApp,
+      window,
+      testProjectDir,
+      // The line-end key selects a figure directly below the cursor's line,
+      // so a paragraph separates the title from the image.
+      markdown:
+        '# Hello\n\nthe photo:\n\n<img src="assets/photo.png" alt="a gray photo" width="200" />\n',
+    });
+    const figure = window.locator('.ProseMirror figure');
+
+    await expect(figure.locator(figureImage)).toHaveAttribute(
+      'alt',
+      'a gray photo'
+    );
+    await expect(figure.locator('figcaption')).toHaveCount(0);
+    await expectFigureImageRendered({ window });
+
+    await typeAtEndOfTitle({ window });
+
+    await expectFileToContain({ filePath: helloPath, text: '# Hello edited' });
+    expect(fs.readFileSync(helloPath, 'utf8')).toBe(
+      '# Hello edited\n\nthe photo:\n\n![](assets/photo.png){alt="a gray photo" width="200"}\n'
+    );
+  });
+
+  test('an image inside a paragraph opens as an inline image, and an edit elsewhere saves it as a Markdown image', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    const helloPath = await openHelloMdWithPhoto({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown:
+        '# Hello\n\nA photo <img src="assets/photo.png" alt="a gray photo" width="16" /> in a sentence.\n',
+    });
+
+    await expect(
+      window.locator(`.ProseMirror p ${figureImage}`)
+    ).toHaveAttribute('alt', 'a gray photo');
+    await expect(window.locator('.ProseMirror figure')).toHaveCount(0);
+
+    await typeAtEndOfTitle({ window });
+
+    await expectFileToContain({ filePath: helloPath, text: '# Hello edited' });
+    expect(fs.readFileSync(helloPath, 'utf8')).toBe(
+      '# Hello edited\n\nA photo ![a gray photo](assets/photo.png){width="16"} in a sentence.\n'
+    );
   });
 });
