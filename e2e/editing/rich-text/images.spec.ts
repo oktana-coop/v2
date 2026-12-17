@@ -295,8 +295,8 @@ test.describe('figure caption', () => {
   });
 });
 
-test.describe('Backspace around a figure', () => {
-  test('single Backspace from below removes a figure without a caption', async ({
+test.describe('Backspace and Delete around a figure', () => {
+  test('Backspace from below selects a figure without a caption, and a second Backspace removes it', async ({
     electronApp,
     window,
     testProjectDir,
@@ -318,7 +318,59 @@ test.describe('Backspace around a figure', () => {
     });
 
     await window.keyboard.press('Backspace');
+    await expectNodeToBeSelected({ node: figure });
+    await expect(window.locator('.ProseMirror figure + p')).toHaveCount(1);
+
+    await window.keyboard.press('Backspace');
     await expect(figure).toHaveCount(0);
+  });
+
+  test('Backspace at the start of a paragraph below a figure without a caption selects the figure', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    await openHelloMdWithPhoto({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown: '![](assets/photo.png)\n\nbelow\n',
+    });
+    const figure = window.locator('.ProseMirror figure');
+
+    // Enter on a selected figure puts the cursor at the start of the paragraph below it.
+    await figure.locator(figureImage).click();
+    await expectNodeToBeSelected({ node: figure });
+    await window.keyboard.press('Enter');
+    await expect(figure).not.toHaveClass(/ProseMirror-selectednode/);
+
+    await window.keyboard.press('Backspace');
+
+    await expectNodeToBeSelected({ node: figure });
+    await expect(window.locator('.ProseMirror')).toContainText('below');
+  });
+
+  test('Delete at the end of a paragraph above a figure selects the figure', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    await openHelloMdWithPhoto({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown: 'above\n\n![a caption](assets/photo.png)\n',
+    });
+    const figure = window.locator('.ProseMirror figure');
+    const paragraphAbove = window.locator('.ProseMirror > p').first();
+
+    // A click on the middle of the short paragraph puts the cursor at its end.
+    await clickInRichTextEditor({ target: paragraphAbove });
+    await window.keyboard.press('Delete');
+
+    await expectNodeToBeSelected({ node: figure });
+    await expect(paragraphAbove).toHaveText('above');
+    await expect(figure.locator('figcaption')).toHaveText('a caption');
   });
 
   test("Backspace below a figure with a caption moves the cursor to the caption's end", async ({
@@ -365,6 +417,85 @@ test.describe('Backspace around a figure', () => {
     await expect(figure).toHaveCount(0);
     await expect(window.locator('.ProseMirror')).not.toContainText('a caption');
     await expect(window.locator('.ProseMirror')).toContainText('below');
+  });
+});
+
+test.describe('an empty line between two figures', () => {
+  // Enter on a selected figure puts the cursor in a new, empty line below it.
+  const addEmptyLineBelowFirstFigure = async ({ window }: { window: Page }) => {
+    const firstFigure = window.locator('.ProseMirror figure').first();
+    await firstFigure.locator(figureImage).click();
+    await expectNodeToBeSelected({ node: firstFigure });
+    await window.keyboard.press('Enter');
+
+    // The new line, and the empty paragraph the editor keeps below a figure that ends the document.
+    await expect(window.locator('.ProseMirror > p')).toHaveCount(2);
+  };
+
+  test('Backspace removes the line and selects the figure above', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    await openHelloMdWithPhoto({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown: '![](assets/photo.png)\n\n![](assets/photo.png)\n',
+    });
+    const figures = window.locator('.ProseMirror figure');
+    await addEmptyLineBelowFirstFigure({ window });
+
+    await window.keyboard.press('Backspace');
+
+    await expect(window.locator('.ProseMirror > p')).toHaveCount(1);
+    await expect(figures.locator(figureImage)).toHaveCount(2);
+    await expectNodeToBeSelected({ node: figures.first() });
+  });
+
+  test("Backspace below a figure with a caption removes the line and moves the cursor to the caption's end", async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    await openHelloMdWithPhoto({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown: '![a caption](assets/photo.png)\n\n![](assets/photo.png)\n',
+    });
+    const figures = window.locator('.ProseMirror figure');
+    await addEmptyLineBelowFirstFigure({ window });
+
+    await window.keyboard.press('Backspace');
+    await expect(window.locator('.ProseMirror > p')).toHaveCount(1);
+    await window.keyboard.type(' typed');
+
+    await expect(figures.locator(figureImage)).toHaveCount(2);
+    await expect(figures.first().locator('figcaption')).toHaveText(
+      'a caption typed'
+    );
+  });
+
+  test('Delete removes the line and selects the figure below', async ({
+    electronApp,
+    window,
+    testProjectDir,
+  }) => {
+    await openHelloMdWithPhoto({
+      electronApp,
+      window,
+      testProjectDir,
+      markdown: '![](assets/photo.png)\n\n![](assets/photo.png)\n',
+    });
+    const figures = window.locator('.ProseMirror figure');
+    await addEmptyLineBelowFirstFigure({ window });
+
+    await window.keyboard.press('Delete');
+
+    await expect(window.locator('.ProseMirror > p')).toHaveCount(1);
+    await expect(figures.locator(figureImage)).toHaveCount(2);
+    await expectNodeToBeSelected({ node: figures.nth(1) });
   });
 });
 

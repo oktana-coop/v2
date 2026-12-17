@@ -22,13 +22,15 @@ import {
 } from '../test-utils';
 import {
   canInsertFigure,
-  deleteFigureAfterCursor,
-  deleteFigureBeforeCursor,
   type FigureAssetPicker,
   insertFigure,
   moveToParagraphAfterSelectedFigure,
   pickAndInsertFigure,
+  removeEmptyBlockAfterFigure,
+  removeEmptyBlockBeforeFigure,
   removeEmptyFiguresPlugin,
+  selectFigureAfterCursor,
+  selectFigureBeforeCursor,
 } from './figure';
 
 describe('removeEmptyFiguresPlugin', () => {
@@ -137,8 +139,8 @@ describe('moveToParagraphAfterSelectedFigure', () => {
   });
 });
 
-describe('deleteFigureBeforeCursor', () => {
-  it('deletes the figure when the cursor is at the start of the next block', () => {
+describe('selectFigureBeforeCursor', () => {
+  it('selects the figure when the cursor is at the start of the next block', () => {
     // figure spans 0–5, paragraph starts at 5, its content at pos 6.
     const state = withCursorAt({
       state: editorState([figureWith({ src: 'a.jpg' }), para('hi')]),
@@ -146,12 +148,29 @@ describe('deleteFigureBeforeCursor', () => {
     });
     const { handled, next } = runCommand({
       state,
-      command: deleteFigureBeforeCursor,
+      command: selectFigureBeforeCursor,
     });
 
     expect(handled).toBe(true);
-    expect(topLevelTypes(next)).toEqual(['paragraph']);
-    expect(next.doc.textContent).toBe('hi');
+    expect(topLevelTypes(next)).toEqual(['figure', 'paragraph']);
+    expect(next.selection).toBeInstanceOf(NodeSelection);
+    expect((next.selection as NodeSelection).node).toBe(next.doc.child(0));
+  });
+
+  it('selects the figure from the empty paragraph that ends the document', () => {
+    const state = withCursorAt({
+      state: editorState([figureWith({ src: 'a.jpg' }), para()]),
+      pos: 6,
+    });
+    const { handled, next } = runCommand({
+      state,
+      command: selectFigureBeforeCursor,
+    });
+
+    expect(handled).toBe(true);
+    expect(topLevelTypes(next)).toEqual(['figure', 'paragraph']);
+    expect(next.selection).toBeInstanceOf(NodeSelection);
+    expect((next.selection as NodeSelection).node).toBe(next.doc.child(0));
   });
 
   it('returns false mid-paragraph', () => {
@@ -160,7 +179,7 @@ describe('deleteFigureBeforeCursor', () => {
       pos: 7,
     });
     expect(
-      runCommand({ state, command: deleteFigureBeforeCursor }).handled
+      runCommand({ state, command: selectFigureBeforeCursor }).handled
     ).toBe(false);
   });
 
@@ -174,7 +193,7 @@ describe('deleteFigureBeforeCursor', () => {
       pos: 13,
     });
     expect(
-      runCommand({ state, command: deleteFigureBeforeCursor }).handled
+      runCommand({ state, command: selectFigureBeforeCursor }).handled
     ).toBe(false);
   });
 
@@ -185,13 +204,13 @@ describe('deleteFigureBeforeCursor', () => {
       pos: 4,
     });
     expect(
-      runCommand({ state, command: deleteFigureBeforeCursor }).handled
+      runCommand({ state, command: selectFigureBeforeCursor }).handled
     ).toBe(false);
   });
 });
 
-describe('deleteFigureAfterCursor', () => {
-  it('deletes the figure when the cursor is at the end of the previous block', () => {
+describe('selectFigureAfterCursor', () => {
+  it('selects the figure when the cursor is at the end of the previous block', () => {
     // para('hi') spans 0–4, its content ends at pos 3; figure follows at 4.
     const state = withCursorAt({
       state: editorState([para('hi'), figureWith({ src: 'a.jpg' })]),
@@ -199,12 +218,32 @@ describe('deleteFigureAfterCursor', () => {
     });
     const { handled, next } = runCommand({
       state,
-      command: deleteFigureAfterCursor,
+      command: selectFigureAfterCursor,
     });
 
     expect(handled).toBe(true);
-    expect(topLevelTypes(next)).toEqual(['paragraph']);
-    expect(next.doc.textContent).toBe('hi');
+    expect(topLevelTypes(next)).toEqual(['paragraph', 'figure']);
+    expect(next.selection).toBeInstanceOf(NodeSelection);
+    expect((next.selection as NodeSelection).node).toBe(next.doc.child(1));
+  });
+
+  it('selects a figure with a caption', () => {
+    const state = withCursorAt({
+      state: editorState([
+        para('hi'),
+        figureWithCaption({ src: 'a.jpg', caption: 'Cap' }),
+      ]),
+      pos: 3,
+    });
+    const { handled, next } = runCommand({
+      state,
+      command: selectFigureAfterCursor,
+    });
+
+    expect(handled).toBe(true);
+    expect(topLevelTypes(next)).toEqual(['paragraph', 'figure']);
+    expect(next.selection).toBeInstanceOf(NodeSelection);
+    expect((next.selection as NodeSelection).node).toBe(next.doc.child(1));
   });
 
   it('returns false mid-paragraph', () => {
@@ -213,7 +252,7 @@ describe('deleteFigureAfterCursor', () => {
       pos: 2,
     });
     expect(
-      runCommand({ state, command: deleteFigureAfterCursor }).handled
+      runCommand({ state, command: selectFigureAfterCursor }).handled
     ).toBe(false);
   });
 
@@ -223,7 +262,157 @@ describe('deleteFigureAfterCursor', () => {
       pos: 3,
     });
     expect(
-      runCommand({ state, command: deleteFigureAfterCursor }).handled
+      runCommand({ state, command: selectFigureAfterCursor }).handled
+    ).toBe(false);
+  });
+});
+
+describe('removeEmptyBlockAfterFigure', () => {
+  it('removes the empty paragraph between two figures and selects the figure above', () => {
+    // The first figure spans 0–5, and the empty paragraph holds position 6.
+    const state = withCursorAt({
+      state: editorState([
+        figureWith({ src: 'a.jpg' }),
+        para(),
+        figureWith({ src: 'b.jpg' }),
+        para(),
+      ]),
+      pos: 6,
+    });
+    const { handled, next } = runCommand({
+      state,
+      command: removeEmptyBlockAfterFigure,
+    });
+
+    expect(handled).toBe(true);
+    expect(topLevelTypes(next)).toEqual(['figure', 'figure', 'paragraph']);
+    expect(next.selection).toBeInstanceOf(NodeSelection);
+    expect((next.selection as NodeSelection).node).toBe(next.doc.child(0));
+  });
+
+  it("removes the empty paragraph below a figure with a caption and moves the cursor to the caption's end", () => {
+    // The figure with its caption spans 0–12, its caption's text ends at 9,
+    // and the empty paragraph holds position 13.
+    const state = withCursorAt({
+      state: editorState([
+        figureWithCaption({ src: 'a.jpg', caption: 'Cap' }),
+        para(),
+        para('below'),
+      ]),
+      pos: 13,
+    });
+    const { handled, next } = runCommand({
+      state,
+      command: removeEmptyBlockAfterFigure,
+    });
+
+    expect(handled).toBe(true);
+    expect(topLevelTypes(next)).toEqual(['figure', 'paragraph']);
+    expect(next.doc.firstChild?.lastChild?.textContent).toBe('Cap');
+    expect(next.selection).toBeInstanceOf(TextSelection);
+    expect(next.selection.from).toBe(9);
+  });
+
+  it('returns false in the empty paragraph that ends the document', () => {
+    const state = withCursorAt({
+      state: editorState([figureWith({ src: 'a.jpg' }), para()]),
+      pos: 6,
+    });
+    expect(
+      runCommand({ state, command: removeEmptyBlockAfterFigure }).handled
+    ).toBe(false);
+  });
+
+  it('returns false in a paragraph with text', () => {
+    const state = withCursorAt({
+      state: editorState([figureWith({ src: 'a.jpg' }), para('hi'), para()]),
+      pos: 6,
+    });
+    expect(
+      runCommand({ state, command: removeEmptyBlockAfterFigure }).handled
+    ).toBe(false);
+  });
+
+  it('returns false when the preceding block is not a figure', () => {
+    // para('x') spans 0–3, and the empty paragraph holds position 4.
+    const state = withCursorAt({
+      state: editorState([para('x'), para(), para('y')]),
+      pos: 4,
+    });
+    expect(
+      runCommand({ state, command: removeEmptyBlockAfterFigure }).handled
+    ).toBe(false);
+  });
+});
+
+describe('removeEmptyBlockBeforeFigure', () => {
+  it('removes the empty paragraph between two figures and selects the figure below', () => {
+    // The first figure spans 0–5, and the empty paragraph holds position 6.
+    const state = withCursorAt({
+      state: editorState([
+        figureWith({ src: 'a.jpg' }),
+        para(),
+        figureWith({ src: 'b.jpg' }),
+        para(),
+      ]),
+      pos: 6,
+    });
+    const { handled, next } = runCommand({
+      state,
+      command: removeEmptyBlockBeforeFigure,
+    });
+
+    expect(handled).toBe(true);
+    expect(topLevelTypes(next)).toEqual(['figure', 'figure', 'paragraph']);
+    expect(next.selection).toBeInstanceOf(NodeSelection);
+    expect((next.selection as NodeSelection).node).toBe(next.doc.child(1));
+  });
+
+  it("removes the document's empty first paragraph and selects the figure below", () => {
+    const state = withCursorAt({
+      state: editorState([para(), figureWith({ src: 'a.jpg' }), para()]),
+      pos: 1,
+    });
+    const { handled, next } = runCommand({
+      state,
+      command: removeEmptyBlockBeforeFigure,
+    });
+
+    expect(handled).toBe(true);
+    expect(topLevelTypes(next)).toEqual(['figure', 'paragraph']);
+    expect(next.selection).toBeInstanceOf(NodeSelection);
+    expect((next.selection as NodeSelection).node).toBe(next.doc.child(0));
+  });
+
+  it('returns false in a paragraph with text', () => {
+    // para('hi') spans 0–4, its content ends at pos 3.
+    const state = withCursorAt({
+      state: editorState([para('hi'), figureWith({ src: 'a.jpg' })]),
+      pos: 3,
+    });
+    expect(
+      runCommand({ state, command: removeEmptyBlockBeforeFigure }).handled
+    ).toBe(false);
+  });
+
+  it('returns false when the following block is not a figure', () => {
+    const state = withCursorAt({
+      state: editorState([para(), para('x')]),
+      pos: 1,
+    });
+    expect(
+      runCommand({ state, command: removeEmptyBlockBeforeFigure }).handled
+    ).toBe(false);
+  });
+
+  it("returns false in a list item's empty first paragraph, which the item can't do without", () => {
+    const list = schema.node('bullet_list', null, [
+      schema.node('list_item', null, [para(), figureWith({ src: 'a.jpg' })]),
+    ]);
+    // The list and its item each open with one token, so the paragraph holds position 3.
+    const state = withCursorAt({ state: editorState([list]), pos: 3 });
+    expect(
+      runCommand({ state, command: removeEmptyBlockBeforeFigure }).handled
     ).toBe(false);
   });
 });

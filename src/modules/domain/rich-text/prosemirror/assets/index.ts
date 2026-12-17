@@ -8,14 +8,16 @@ export {
 } from './caption';
 export {
   canInsertFigure,
-  deleteFigureAfterCursor,
-  deleteFigureBeforeCursor,
   type FigureAssetPicker,
   insertFigure,
   type InsertFigureArgs,
   moveToParagraphAfterSelectedFigure,
   pickAndInsertFigure,
+  removeEmptyBlockAfterFigure,
+  removeEmptyBlockBeforeFigure,
   removeEmptyFiguresPlugin,
+  selectFigureAfterCursor,
+  selectFigureBeforeCursor,
 } from './figure';
 export {
   FigureContentView,

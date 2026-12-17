@@ -80,8 +80,10 @@ const {
   insertHorizontalRule,
   canInsertHorizontalRule,
   canInsertFigure,
-  deleteFigureBeforeCursor,
-  deleteFigureAfterCursor,
+  selectFigureBeforeCursor,
+  selectFigureAfterCursor,
+  removeEmptyBlockAfterFigure,
+  removeEmptyBlockBeforeFigure,
   moveToParagraphAfterSelectedFigure,
   moveToCaptionEndBeforeCursor,
   removeEmptyCaptionAtCursor,
@@ -207,12 +209,16 @@ export const RichTextEditorBase = ({
     // for Backspace/Delete that falls back to PM's default chain.
     keymap({
       Backspace: chainCommands(
+        removeEmptyBlockAfterFigure,
         moveToCaptionEndBeforeCursor,
-        deleteFigureBeforeCursor,
+        selectFigureBeforeCursor,
         removeEmptyCaptionAtCursor,
         selectFigureFromCaptionStart
       ),
-      Delete: deleteFigureAfterCursor,
+      Delete: chainCommands(
+        removeEmptyBlockBeforeFigure,
+        selectFigureAfterCursor
+      ),
       // `baseKeymap`'s Enter, with `splitBlockWithoutDuplicateIds` in place of `splitBlock`.
       Enter: chainCommands(
         moveToParagraphAfterSelectedFigure,

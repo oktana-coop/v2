@@ -1,4 +1,9 @@
-import { type Node, type ResolvedPos, type Schema } from 'prosemirror-model';
+import {
+  type Node,
+  type NodeRange,
+  type ResolvedPos,
+  type Schema,
+} from 'prosemirror-model';
 import {
   type Command,
   type EditorState,
@@ -19,8 +24,8 @@ export const isInCaption = ($pos: ResolvedPos): boolean =>
   $pos.depth > 0 && $pos.node(-1).type.name === 'caption';
 
 // Backspace at the start of a textblock immediately after a figure without a
-// caption deletes the figure.
-export const deleteFigureBeforeCursor: Command = (state, dispatch) => {
+// caption selects the figure.
+export const selectFigureBeforeCursor: Command = (state, dispatch) => {
   const { $from, empty } = state.selection;
   const cursorIsAtBlockStart = empty && $from.parentOffset === 0;
   if (!cursorIsAtBlockStart) return false;
@@ -31,11 +36,11 @@ export const deleteFigureBeforeCursor: Command = (state, dispatch) => {
   if (!figureWithoutCaptionIsBefore) return false;
 
   if (dispatch) {
-    const figureNodeEnd = $from.before();
+    const figureStart = $from.before() - blockBefore.nodeSize;
 
     dispatch(
       state.tr
-        .delete(figureNodeEnd - blockBefore.nodeSize, figureNodeEnd)
+        .setSelection(NodeSelection.create(state.doc, figureStart))
         .scrollIntoView()
     );
   }
@@ -43,8 +48,8 @@ export const deleteFigureBeforeCursor: Command = (state, dispatch) => {
   return true;
 };
 
-// Delete at the end of a textblock immediately before a figure removes the figure.
-export const deleteFigureAfterCursor: Command = (state, dispatch) => {
+// Delete at the end of a textblock immediately before a figure selects the figure.
+export const selectFigureAfterCursor: Command = (state, dispatch) => {
   const { $from, empty } = state.selection;
   if (!empty || $from.parentOffset !== $from.parent.content.size) return false;
 
@@ -52,10 +57,93 @@ export const deleteFigureAfterCursor: Command = (state, dispatch) => {
   if (!nodeAfter || nodeAfter.type.name !== 'figure') return false;
 
   if (dispatch) {
-    const figureNodeStart = $from.after();
     dispatch(
       state.tr
-        .delete(figureNodeStart, figureNodeStart + nodeAfter.nodeSize)
+        .setSelection(NodeSelection.create(state.doc, $from.after()))
+        .scrollIntoView()
+    );
+  }
+  return true;
+};
+
+const findRemovableEmptyBlockAtCursor = (
+  state: EditorState
+): NodeRange | null => {
+  const { $from, empty } = state.selection;
+  const cursorIsInEmptyBlock =
+    empty && $from.parent.isTextblock && $from.parent.content.size === 0;
+  if (!cursorIsInEmptyBlock) return null;
+
+  const block = $from.blockRange();
+  if (!block) return null;
+
+  // The schema must allow the removal (e.g. a list item needs its first paragraph).
+  const blockIsRemovable = block.parent.canReplace(
+    block.startIndex,
+    block.endIndex
+  );
+  return blockIsRemovable ? block : null;
+};
+
+const captionEndOrFigureSelection = ({
+  doc,
+  figure,
+  figureEnd,
+}: {
+  doc: Node;
+  figure: Node;
+  figureEnd: number;
+}): Selection => {
+  if (!hasCaption(figure)) {
+    return NodeSelection.create(doc, figureEnd - figure.nodeSize);
+  }
+
+  // The figure, its caption and the caption's paragraph each close with one token.
+  return TextSelection.create(doc, figureEnd - 3);
+};
+
+// Backspace in a textblock without content immediately after a figure removes
+// the textblock. The cursor moves to the end of the figure's caption, or the
+// figure is selected when it has none.
+export const removeEmptyBlockAfterFigure: Command = (state, dispatch) => {
+  const emptyBlock = findRemovableEmptyBlockAtCursor(state);
+  if (!emptyBlock) return false;
+
+  const blockBefore = state.doc.resolve(emptyBlock.start).nodeBefore;
+  if (blockBefore?.type.name !== 'figure') return false;
+
+  // The editor keeps an empty paragraph below a figure that ends the document.
+  const blockEndsDocument = emptyBlock.end === state.doc.content.size;
+  if (blockEndsDocument) return false;
+
+  if (dispatch) {
+    const tr = state.tr.delete(emptyBlock.start, emptyBlock.end);
+    const selection = captionEndOrFigureSelection({
+      doc: tr.doc,
+      figure: blockBefore,
+      figureEnd: emptyBlock.start,
+    });
+
+    dispatch(tr.setSelection(selection).scrollIntoView());
+  }
+  return true;
+};
+
+// Delete in a textblock without content immediately before a figure removes
+// the textblock and selects the figure.
+export const removeEmptyBlockBeforeFigure: Command = (state, dispatch) => {
+  const emptyBlock = findRemovableEmptyBlockAtCursor(state);
+  if (!emptyBlock) return false;
+
+  const blockAfter = state.doc.resolve(emptyBlock.end).nodeAfter;
+  if (blockAfter?.type.name !== 'figure') return false;
+
+  if (dispatch) {
+    // The figure takes the removed textblock's place.
+    const tr = state.tr.delete(emptyBlock.start, emptyBlock.end);
+    dispatch(
+      tr
+        .setSelection(NodeSelection.create(tr.doc, emptyBlock.start))
         .scrollIntoView()
     );
   }
