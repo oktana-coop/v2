@@ -384,12 +384,16 @@ export const typeInEditor = async ({
   await window.keyboard.type(text);
 };
 
+type ClickPosition = { x: number; y: number };
+
 const clickWithDelay = async ({
   target,
+  position,
 }: {
   target: Locator;
+  position?: ClickPosition;
 }): Promise<void> => {
-  await target.click({ delay: 100 });
+  await target.click({ delay: 100, position });
 };
 
 // ProseMirror syncs its cursor with the browser's late. A click right after
@@ -398,18 +402,39 @@ const clickWithDelay = async ({
 // TODO: Fix this in the editor.
 export const clickInRichTextEditor = async ({
   target,
+  position,
 }: {
   target: Locator;
+  position?: ClickPosition;
 }): Promise<void> => {
   await target.page().waitForTimeout(50);
-  await clickWithDelay({ target });
+  await clickWithDelay({ target, position });
 };
 
 const firstRichTextBlock = ({ window }: { window: Page }): Locator =>
   window.locator('.ProseMirror > :first-child');
 
+const clickAtEndOfFirstRichTextBlock = async ({
+  window,
+}: {
+  window: Page;
+}): Promise<void> => {
+  const block = firstRichTextBlock({ window });
+  await block.waitFor();
+
+  const box = await block.boundingBox();
+  expect(box).toBeTruthy();
+  if (!box) return;
+
+  await clickInRichTextEditor({
+    target: block,
+    // The bottom-right corner is on the block's last line, even when it wraps.
+    position: { x: box.width - 1, y: box.height - 1 },
+  });
+};
+
 /**
- * Types at the end of the line clicked in the document's first block.
+ * Types at the end of the document's first block.
  */
 export const focusAndTypeInRichTextEditor = async ({
   window,
@@ -418,7 +443,7 @@ export const focusAndTypeInRichTextEditor = async ({
   window: Page;
   text: string;
 }): Promise<void> => {
-  await clickInRichTextEditor({ target: firstRichTextBlock({ window }) });
+  await clickAtEndOfFirstRichTextBlock({ window });
   await window.keyboard.press(lineEndKey);
   await typeInEditor({ window, text });
 };
@@ -436,7 +461,7 @@ export const typeInRichTextEditorSlowly = async ({
   text: string;
   delay?: number;
 }): Promise<void> => {
-  await clickInRichTextEditor({ target: firstRichTextBlock({ window }) });
+  await clickAtEndOfFirstRichTextBlock({ window });
   await window.keyboard.press(lineEndKey);
   await window.keyboard.type(text, { delay });
 };
