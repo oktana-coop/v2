@@ -12,6 +12,7 @@ export const NO_CORS_PROXY = '';
 export const authCallback =
   (authToken: string) =>
   (url: string): GitAuth | undefined => {
+    // TODO: Take the origin from the caller when a second sync provider is added.
     if (!url.toLowerCase().startsWith(`${GITHUB_ORIGIN}/`)) {
       return undefined;
     }
