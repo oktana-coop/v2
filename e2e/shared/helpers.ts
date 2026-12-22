@@ -133,6 +133,21 @@ export const mockPickFile = async ({
   }, filePath);
 };
 
+export const mockPickFolder = async ({
+  electronApp,
+  folderPath,
+}: {
+  electronApp: ElectronApplication;
+  folderPath: string;
+}): Promise<void> => {
+  await electronApp.evaluate(async ({ dialog }, dirPath) => {
+    dialog.showOpenDialog = async () => ({
+      canceled: false,
+      filePaths: [dirPath],
+    });
+  }, folderPath);
+};
+
 /**
  * The field in the explorer tree where a new file is named.
  */
@@ -295,6 +310,34 @@ export const clearClipboard = async ({
 }: {
   electronApp: ElectronApplication;
 }): Promise<void> => electronApp.evaluate(({ clipboard }) => clipboard.clear());
+
+export const recordOpenedExternalLinks = async ({
+  electronApp,
+}: {
+  electronApp: ElectronApplication;
+}): Promise<() => Promise<string[]>> => {
+  const openedLinks = await electronApp.evaluateHandle(async ({ ipcMain }) => {
+    // The app registers its handler some time after launch; replacing it
+    // before then would leave both, and the app's would open a browser.
+    const deadline = Date.now() + 10_000;
+    while (ipcMain.listenerCount('open-external-link') === 0) {
+      if (Date.now() > deadline) {
+        throw new Error('Timed out waiting for the open-external-link handler');
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
+    const links: string[] = [];
+    ipcMain.removeAllListeners('open-external-link');
+    ipcMain.on('open-external-link', (_event, url: string) => {
+      links.push(url);
+    });
+
+    return links;
+  });
+
+  return () => openedLinks.evaluate((links) => [...links]);
+};
 
 export const openHelloMd = async ({
   window,
@@ -1239,6 +1282,32 @@ export const mergeToMainBranch = async ({
 }): Promise<void> => {
   await openBranchingPalette({ window, currentBranch });
   await window.getByRole('option', { name: 'Merge to Main Branch' }).click();
+};
+
+export const pushToRemoteBranch = async ({
+  window,
+  currentBranch = 'main',
+}: {
+  window: Page;
+  currentBranch?: string;
+}): Promise<void> => {
+  await openBranchingPalette({ window, currentBranch });
+  await window
+    .getByRole('option', { name: 'Push Changes to Remote Branch' })
+    .click();
+};
+
+export const pullFromRemoteBranch = async ({
+  window,
+  currentBranch = 'main',
+}: {
+  window: Page;
+  currentBranch?: string;
+}): Promise<void> => {
+  await openBranchingPalette({ window, currentBranch });
+  await window
+    .getByRole('option', { name: 'Pull Changes from Remote Branch' })
+    .click();
 };
 
 /**

@@ -1,0 +1,90 @@
+import type { ElectronApplication } from '@playwright/test';
+
+export type GithubRepositoryStub = {
+  fullName: string;
+  cloneUrl: string;
+};
+
+export type GithubAccountStub = {
+  login: string;
+  repositories: GithubRepositoryStub[];
+};
+
+export const installGithubMock = async ({
+  electronApp,
+  account,
+  authorization = 'granted',
+  userCode = 'ABCD-EFGH',
+  verificationUri = 'https://github.com/login/device',
+}: {
+  electronApp: ElectronApplication;
+  account: GithubAccountStub;
+  authorization?: 'granted' | 'pending';
+  userCode?: string;
+  verificationUri?: string;
+}): Promise<void> =>
+  electronApp.evaluate(
+    (_electron, stub) => {
+      // Keyed by address without the query, which the requests vary.
+      const responses: Record<string, unknown> = {
+        'https://github.com/login/device/code': {
+          device_code: 'fake-device-code',
+          user_code: stub.userCode,
+          verification_uri: stub.verificationUri,
+          expires_in: 900,
+          interval: 5,
+        },
+        'https://github.com/login/oauth/access_token':
+          stub.authorization === 'granted'
+            ? {
+                access_token: 'ghu_e2e',
+                expires_in: 28_800,
+                refresh_token: 'ghr_e2e',
+                refresh_token_expires_in: 15_897_600,
+                scope: '',
+                token_type: 'bearer',
+              }
+            : { error: 'authorization_pending' },
+        'https://api.github.com/user': {
+          login: stub.account.login,
+          name: null,
+          email: null,
+          avatar_url: '',
+        },
+        'https://api.github.com/user/repos': stub.account.repositories.map(
+          ({ fullName, cloneUrl }, index) => ({
+            id: index + 1,
+            name: fullName.split('/')[1],
+            full_name: fullName,
+            private: true,
+            default_branch: 'main',
+            clone_url: cloneUrl,
+            ssh_url: '',
+          })
+        ),
+      };
+      const githubHosts = ['github.com', 'api.github.com'];
+
+      // Assumes the GitHub auth module uses the global `fetch`;
+      // a switch to axios/undici etc would silently bypass these stubs.
+      // TODO: Handle this in a better way.
+      const realFetch = globalThis.fetch;
+      globalThis.fetch = (async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        const body = responses[`${url.origin}${url.pathname}`];
+        if (body !== undefined) {
+          return new Response(JSON.stringify(body), {
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        // Keeps a request the mock doesn't know from reaching the real GitHub.
+        if (githubHosts.includes(url.hostname)) {
+          throw new Error(`Unexpected request to ${url.href}`);
+        }
+
+        return realFetch(input, init);
+      }) as typeof fetch;
+    },
+    { account, authorization, userCode, verificationUri }
+  );

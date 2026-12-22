@@ -1,0 +1,376 @@
+// @vitest-environment node
+import fs from 'node:fs';
+import path from 'node:path';
+
+import * as Effect from 'effect/Effect';
+import http from 'isomorphic-git/http/node';
+
+import { NotFoundError, RepositoryError } from '../../errors';
+import {
+  commitToBareRepository,
+  createRepositoryOnServer,
+  getCommitIdForRef,
+  runGitCommand,
+} from '../../git-testing';
+import { parseBranch } from '../../models';
+import { createAndSwitchToBranch } from '../branching';
+import {
+  authToken,
+  cloneOf,
+  commitParagraph,
+  initRepository,
+  it,
+} from '../integration-tests/setup';
+import {
+  findRemoteByName,
+  listRemotes,
+  pullFromRemote,
+  pushToRemote,
+  validateAndAddRemote,
+} from './index';
+
+const remoteName = 'origin';
+const remoteUrl = 'https://github.com/alice/paper.git';
+const draftsBranch = parseBranch('drafts');
+
+describe('pushToRemote', () => {
+  it('pushes a new commit on the current branch to the remote', async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+    const dir = await cloneOf({
+      url: serverRepo.url,
+      isoGitHttp: http,
+      authToken,
+    });
+    const commitId = await commitParagraph({
+      dir,
+      paragraph: 'We study how people write together.',
+    });
+
+    await Effect.runPromise(
+      pushToRemote({
+        isoGitFs: fs,
+        isoGitHttp: http,
+        dir,
+        remote: remoteName,
+        authToken,
+      })
+    );
+
+    const serverCommitId = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: 'main',
+    });
+    expect(serverCommitId).toBe(commitId);
+  });
+
+  it('pushes a new local branch to the remote', async ({ gitServer }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+    const dir = await cloneOf({
+      url: serverRepo.url,
+      isoGitHttp: http,
+      authToken,
+    });
+    await Effect.runPromise(
+      createAndSwitchToBranch({ isoGitFs: fs, dir, branch: draftsBranch })
+    );
+    const commitId = await commitParagraph({
+      dir,
+      paragraph: 'We study how people write together.',
+    });
+
+    await Effect.runPromise(
+      pushToRemote({
+        isoGitFs: fs,
+        isoGitHttp: http,
+        dir,
+        remote: remoteName,
+        authToken,
+      })
+    );
+
+    const serverCommitId = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: draftsBranch,
+    });
+    expect(serverCommitId).toBe(commitId);
+  });
+
+  it('fails and leaves the remote as it was when the push is not a fast-forward', async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+    const dir = await cloneOf({
+      url: serverRepo.url,
+      isoGitHttp: http,
+      authToken,
+    });
+    commitToBareRepository({
+      repoDir: serverRepo.dir,
+      files: { 'paper.md': '# Paper\n\nWe thank the reviewers.\n' },
+      message: 'Add acknowledgments',
+    });
+    const serverCommitIdBefore = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: 'main',
+    });
+    await commitParagraph({
+      dir,
+      paragraph: 'We study how people write together.',
+    });
+
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        pushToRemote({
+          isoGitFs: fs,
+          isoGitHttp: http,
+          dir,
+          remote: remoteName,
+          authToken,
+        })
+      )
+    );
+
+    const serverCommitId = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: 'main',
+    });
+    expect(failure).toBeInstanceOf(RepositoryError);
+    expect(serverCommitId).toBe(serverCommitIdBefore);
+  });
+});
+
+describe('pullFromRemote', () => {
+  it('pulls a commit made on the remote into the current branch', async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+    const dir = await cloneOf({
+      url: serverRepo.url,
+      isoGitHttp: http,
+      authToken,
+    });
+    commitToBareRepository({
+      repoDir: serverRepo.dir,
+      files: { 'paper.md': '# Paper\n\nWe thank the reviewers.\n' },
+      message: 'Add acknowledgments',
+    });
+
+    await Effect.runPromise(
+      pullFromRemote({
+        isoGitFs: fs,
+        isoGitHttp: http,
+        dir,
+        remote: remoteName,
+        authToken,
+      })
+    );
+
+    const commitId = getCommitIdForRef({ repoDir: dir, ref: 'HEAD' });
+    const serverCommitId = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: 'main',
+    });
+    const paperContent = fs.readFileSync(path.join(dir, 'paper.md'), 'utf8');
+    expect(commitId).toBe(serverCommitId);
+    expect(paperContent).toBe('# Paper\n\nWe thank the reviewers.\n');
+  });
+
+  it('fails and leaves the local branch as it was when it has diverged from the remote one', async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+    const dir = await cloneOf({
+      url: serverRepo.url,
+      isoGitHttp: http,
+      authToken,
+    });
+    const localCommitId = await commitParagraph({
+      dir,
+      paragraph: 'We study how people write together.',
+    });
+    commitToBareRepository({
+      repoDir: serverRepo.dir,
+      files: { 'acknowledgments.md': '# Acknowledgments\n' },
+      message: 'Add acknowledgments',
+    });
+
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        pullFromRemote({
+          isoGitFs: fs,
+          isoGitHttp: http,
+          dir,
+          remote: remoteName,
+          authToken,
+        })
+      )
+    );
+
+    const commitId = getCommitIdForRef({ repoDir: dir, ref: 'HEAD' });
+    expect(failure).toBeInstanceOf(RepositoryError);
+    expect(commitId).toBe(localCommitId);
+  });
+
+  it('pulls a commit made on the remote into a pushed local branch that has no upstream set', async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+    const dir = await cloneOf({
+      url: serverRepo.url,
+      isoGitHttp: http,
+      authToken,
+    });
+    await Effect.runPromise(
+      createAndSwitchToBranch({ isoGitFs: fs, dir, branch: draftsBranch })
+    );
+    await commitParagraph({
+      dir,
+      paragraph: 'We study how people write together.',
+    });
+    await Effect.runPromise(
+      pushToRemote({
+        isoGitFs: fs,
+        isoGitHttp: http,
+        dir,
+        remote: remoteName,
+        authToken,
+      })
+    );
+    commitToBareRepository({
+      repoDir: serverRepo.dir,
+      branch: draftsBranch,
+      files: { 'paper.md': '# Paper\n\nWe thank the reviewers.\n' },
+      message: 'Add acknowledgments',
+    });
+
+    // Neither creating the branch nor pushing it sets an upstream branch.
+    await Effect.runPromise(
+      pullFromRemote({
+        isoGitFs: fs,
+        isoGitHttp: http,
+        dir,
+        remote: remoteName,
+        authToken,
+      })
+    );
+
+    const commitId = getCommitIdForRef({ repoDir: dir, ref: 'HEAD' });
+    const serverCommitId = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: draftsBranch,
+    });
+    expect(commitId).toBe(serverCommitId);
+  });
+});
+
+describe('validateAndAddRemote', () => {
+  it('adds a remote whose repository can be reached', async ({ gitServer }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+    const dir = initRepository();
+
+    await Effect.runPromise(
+      validateAndAddRemote({
+        isoGitFs: fs,
+        isoGitHttp: http,
+        dir,
+        name: remoteName,
+        url: serverRepo.url,
+        authToken,
+      })
+    );
+
+    const url = runGitCommand({
+      args: ['remote', 'get-url', remoteName],
+      cwd: dir,
+    });
+    expect(url).toBe(serverRepo.url);
+  });
+
+  it('fails and adds no remote when there is no repository at the address', async ({
+    gitServer,
+  }) => {
+    const dir = initRepository();
+
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        validateAndAddRemote({
+          isoGitFs: fs,
+          isoGitHttp: http,
+          dir,
+          name: remoteName,
+          url: `${gitServer.url}/alice/missing.git`,
+          authToken,
+        })
+      )
+    );
+
+    const remotes = runGitCommand({ args: ['remote'], cwd: dir });
+    expect(failure).toBeInstanceOf(RepositoryError);
+    expect(remotes).toBe('');
+  });
+});
+
+describe('listRemotes', () => {
+  it('lists the remotes with their addresses', async () => {
+    const dir = initRepository();
+    runGitCommand({ args: ['remote', 'add', remoteName, remoteUrl], cwd: dir });
+
+    const remotes = await Effect.runPromise(listRemotes({ isoGitFs: fs, dir }));
+
+    expect(remotes).toEqual([{ remote: remoteName, url: remoteUrl }]);
+  });
+});
+
+describe('findRemoteByName', () => {
+  it('finds a remote by its name', async () => {
+    const dir = initRepository();
+    runGitCommand({ args: ['remote', 'add', remoteName, remoteUrl], cwd: dir });
+
+    const remote = await Effect.runPromise(
+      findRemoteByName({ isoGitFs: fs, dir, name: remoteName })
+    );
+
+    expect(remote).toEqual({ remote: remoteName, url: remoteUrl });
+  });
+
+  it('fails with a not-found error when no remote has the name', async () => {
+    const dir = initRepository();
+    runGitCommand({ args: ['remote', 'add', remoteName, remoteUrl], cwd: dir });
+
+    const failure = await Effect.runPromise(
+      Effect.flip(findRemoteByName({ isoGitFs: fs, dir, name: 'upstream' }))
+    );
+
+    expect(failure).toBeInstanceOf(NotFoundError);
+  });
+});
