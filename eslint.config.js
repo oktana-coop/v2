@@ -67,11 +67,38 @@ export default [
     },
   },
   {
-    // Playwright fixtures use a `use` callback that trips the react-hooks rule,
-    // and empty destructuring `{}` is intentional for fixtures with no deps.
+    // Shared by integration and E2E tests; no other module may import it.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/integration-tests/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/git-testing', '**/git-testing/*'],
+              message: 'The Git testing module is for tests only.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Integration tests.
+    files: ['src/**/integration-tests/**'],
+    rules: {
+      'react-hooks/rules-of-hooks': 'off',
+      // Fixtures with no dependencies take an empty `{}` on purpose.
+      'no-empty-pattern': 'off',
+    },
+  },
+  {
+    // E2E tests.
     files: ['e2e/**/*.ts'],
     rules: {
       'react-hooks/rules-of-hooks': 'off',
+      // Fixtures with no dependencies take an empty `{}` on purpose.
       'no-empty-pattern': 'off',
       'no-empty': ['error', { allowEmptyCatch: true }],
     },

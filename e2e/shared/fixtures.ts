@@ -8,6 +8,10 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
+import {
+  type GitServer,
+  startGitServer,
+} from '../../src/modules/infrastructure/version-control/git-testing';
 import { PNG_1x1 } from './helpers';
 import { startSyncServer, type SyncServer } from './sync-server';
 
@@ -22,6 +26,10 @@ export const launchElectronApp = ({
     args: [
       path.join(process.cwd(), 'dist-e2e/main/index.js'),
       `--user-data-dir=${userDataDir}`,
+      // Encrypted storage without the system's keychain (macOS) or password
+      // store (Linux), so that no run asks for a password. Ignored elsewhere.
+      '--use-mock-keychain',
+      '--password-store=basic',
       // Pass --headless-window so the main process creates the BrowserWindow
       // with show:false. We use a custom argv flag rather than an env var
       // because electron-vite bakes process.env into the bundle at build time,
@@ -39,6 +47,7 @@ export const launchElectronApp = ({
 type Fixtures = {
   withSyncServer: boolean;
   syncServer: SyncServer | undefined;
+  gitServer: GitServer;
   electronApp: ElectronApplication;
   window: Page;
   testProjectDir: string;
@@ -61,6 +70,12 @@ export const test = base.extend<Fixtures>({
     const syncServer = await startSyncServer();
     await use(syncServer);
     syncServer.stop();
+  },
+
+  gitServer: async ({}, use) => {
+    const gitServer = await startGitServer();
+    await use(gitServer);
+    await gitServer.stop();
   },
 
   electronApp: async ({ syncServer }, use) => {

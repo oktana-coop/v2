@@ -1,36 +1,34 @@
-import { expect, test } from '../shared/fixtures';
-import { clickSettingsTab, navigateToSettings } from '../shared/helpers';
+import { expect, test } from '../../shared/fixtures';
 import {
-  getOpenedExternalLinks,
-  type GithubDeviceFlowMock,
-  installGithubDeviceFlowMock,
-  readMainClipboard,
-  uninstallGithubDeviceFlowMock,
-} from './mock';
+  clearClipboard,
+  clickSettingsTab,
+  navigateToSettings,
+  readClipboardText,
+  recordOpenedExternalLinks,
+} from '../../shared/helpers';
+import { installGithubMock } from './mock';
 
 const userCode = 'WDJB-MJHT';
 const verificationUri = 'https://example.com/device';
 
-test.describe('GitHub device flow dialog', () => {
-  let mock: GithubDeviceFlowMock;
-
-  test.beforeEach(async ({ electronApp }) => {
-    mock = await installGithubDeviceFlowMock(electronApp, {
-      userCode,
-      verificationUri,
-    });
-    // Clear the clipboard so post-click assertions start from a known state.
-    await electronApp.evaluate(({ clipboard }) => clipboard.writeText(''));
-  });
-
-  test.afterEach(async () => {
-    await uninstallGithubDeviceFlowMock(mock);
-  });
-
-  test('copy writes user code to clipboard and Open GitHub triggers external link', async ({
+test.describe('the GitHub sign-in dialog', () => {
+  test('clicking the code copies it, and Open GitHub opens the page to enter it', async ({
     electronApp,
     window,
   }) => {
+    await installGithubMock({
+      electronApp,
+      account: { login: 'alice', repositories: [] },
+      authorization: 'pending',
+      userCode,
+      verificationUri,
+    });
+
+    await clearClipboard({ electronApp });
+    const readOpenedExternalLinks = await recordOpenedExternalLinks({
+      electronApp,
+    });
+
     await navigateToSettings({ window });
     await clickSettingsTab({ window, tabName: 'Sync' });
 
@@ -44,16 +42,22 @@ test.describe('GitHub device flow dialog', () => {
 
     await copyButton.click();
     await expect
-      .poll(() => readMainClipboard(electronApp), { timeout: 2_000 })
+      .poll(() => readClipboardText({ electronApp }), { timeout: 2_000 })
       .toBe(userCode);
 
     await window.getByRole('link', { name: /Open GitHub/ }).click();
     await expect
-      .poll(() => getOpenedExternalLinks(mock), { timeout: 2_000 })
+      .poll(readOpenedExternalLinks, { timeout: 2_000 })
       .toContain(verificationUri);
   });
 
-  test('Cancel closes the dialog', async ({ window }) => {
+  test('Cancel closes the dialog', async ({ electronApp, window }) => {
+    await installGithubMock({
+      electronApp,
+      account: { login: 'alice', repositories: [] },
+      authorization: 'pending',
+    });
+
     await navigateToSettings({ window });
     await clickSettingsTab({ window, tabName: 'Sync' });
 
