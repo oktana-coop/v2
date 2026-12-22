@@ -12,11 +12,15 @@ import { join } from 'node:path';
 
 import { onTestFinished } from 'vitest';
 
+import { isLinux } from '../../../../cross-platform/node';
 import { watchPerDirectory } from './per-directory-watch';
 
 // Watches run against a real directory: what is under test is how the
 // operating system reports changes, which a fake cannot tell.
-describe('watchPerDirectory', () => {
+// The per-directory watch is meant for Linux. On macOS, we have seen changes
+// made right after a watch starts get lost. Instead of complicating the tests
+// to work around that, we skip them on platforms other than Linux.
+describe.runIf(isLinux())('watchPerDirectory', () => {
   const tempDir = () => {
     const dir = mkdtempSync(join(tmpdir(), 'per-directory-watch-'));
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
