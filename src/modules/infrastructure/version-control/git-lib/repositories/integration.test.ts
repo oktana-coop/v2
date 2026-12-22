@@ -140,4 +140,42 @@ describe('cloneRepository', () => {
       expect(failure).toBeInstanceOf(RepositoryError);
     });
   });
+
+  it('does not use the token as the login for a host other than github.com', async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+
+    const clientAskingForToken = createFakeGithubHttpClient({
+      githubReplacementUrl: gitServer.url,
+      acceptedToken: githubToken,
+    });
+
+    const dir = createTempDir({ prefix: 'git-lib-clone-' });
+
+    const requestSpy = vi.spyOn(clientAskingForToken, 'request');
+
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        cloneRepository({
+          isoGitFs: fs,
+          isoGitHttp: clientAskingForToken,
+          dir,
+          url: serverRepo.url,
+          authToken: githubToken,
+        })
+      )
+    );
+
+    const sentLogins = requestSpy.mock.calls.map(
+      ([request]) => request.headers?.Authorization
+    );
+
+    expect(failure).toBeInstanceOf(RepositoryError);
+    expect(sentLogins).toEqual([undefined]);
+  });
 });

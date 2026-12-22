@@ -8,11 +8,13 @@ import http from 'isomorphic-git/http/node';
 import { NotFoundError, RepositoryError } from '../../errors';
 import {
   commitToBareRepository,
+  createFakeGithubHttpClient,
   createRepositoryOnServer,
   getCommitIdForRef,
   runGitCommand,
 } from '../../git-testing';
 import { parseBranch } from '../../models';
+import { GITHUB_ORIGIN } from '../auth';
 import { createAndSwitchToBranch } from '../branching';
 import {
   authToken,
@@ -151,6 +153,61 @@ describe('pushToRemote', () => {
     expect(failure).toBeInstanceOf(RepositoryError);
     expect(serverCommitId).toBe(serverCommitIdBefore);
   });
+
+  it("goes to github.com directly when the project's config sets a CORS proxy", async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+
+    const fakeGithubClient = createFakeGithubHttpClient({
+      githubReplacementUrl: gitServer.url,
+      acceptedToken: authToken,
+    });
+
+    const dir = await cloneOf({
+      url: remoteUrl,
+      isoGitHttp: fakeGithubClient,
+      authToken,
+    });
+
+    runGitCommand({
+      args: ['config', 'http.corsProxy', `${gitServer.url}/proxy`],
+      cwd: dir,
+    });
+
+    const commitId = await commitParagraph({
+      dir,
+      paragraph: 'We study how people write together.',
+    });
+
+    const requestSpy = vi.spyOn(fakeGithubClient, 'request');
+
+    await Effect.runPromise(
+      pushToRemote({
+        isoGitFs: fs,
+        isoGitHttp: fakeGithubClient,
+        dir,
+        remote: remoteName,
+        authToken,
+      })
+    );
+
+    const serverCommitId = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: 'main',
+    });
+
+    const requestedOrigins = requestSpy.mock.calls.map(
+      ([request]) => new URL(request.url).origin
+    );
+
+    expect(new Set(requestedOrigins)).toEqual(new Set([GITHUB_ORIGIN]));
+    expect(serverCommitId).toBe(commitId);
+  });
 });
 
 describe('pullFromRemote', () => {
@@ -285,6 +342,63 @@ describe('pullFromRemote', () => {
       repoDir: serverRepo.dir,
       ref: draftsBranch,
     });
+    expect(commitId).toBe(serverCommitId);
+  });
+
+  it("goes to github.com directly when the project's config sets a CORS proxy", async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+
+    const fakeGithubClient = createFakeGithubHttpClient({
+      githubReplacementUrl: gitServer.url,
+      acceptedToken: authToken,
+    });
+
+    const dir = await cloneOf({
+      url: remoteUrl,
+      isoGitHttp: fakeGithubClient,
+      authToken,
+    });
+
+    runGitCommand({
+      args: ['config', 'http.corsProxy', `${gitServer.url}/proxy`],
+      cwd: dir,
+    });
+
+    commitToBareRepository({
+      repoDir: serverRepo.dir,
+      files: { 'paper.md': '# Paper\n\nWe thank the reviewers.\n' },
+      message: 'Add acknowledgments',
+    });
+
+    const requestSpy = vi.spyOn(fakeGithubClient, 'request');
+
+    await Effect.runPromise(
+      pullFromRemote({
+        isoGitFs: fs,
+        isoGitHttp: fakeGithubClient,
+        dir,
+        remote: remoteName,
+        authToken,
+      })
+    );
+
+    const commitId = getCommitIdForRef({ repoDir: dir, ref: 'HEAD' });
+    const serverCommitId = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: 'main',
+    });
+
+    const requestedOrigins = requestSpy.mock.calls.map(
+      ([request]) => new URL(request.url).origin
+    );
+
+    expect(new Set(requestedOrigins)).toEqual(new Set([GITHUB_ORIGIN]));
     expect(commitId).toBe(serverCommitId);
   });
 });

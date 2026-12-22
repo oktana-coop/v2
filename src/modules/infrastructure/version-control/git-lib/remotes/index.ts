@@ -10,7 +10,7 @@ import {
   parseBranch,
   parseGitCommitHash,
 } from '../../models';
-import { authCallback } from '../auth';
+import { authCallback, NO_CORS_PROXY } from '../auth';
 import { IsoGitDeps } from '../types';
 
 type ValidateRemoteConnectivityAndAuthArgs = Pick<IsoGitDeps, 'isoGitHttp'> & {
@@ -108,6 +108,7 @@ export const pushToRemote = ({
         http: isoGitHttp,
         dir,
         remote,
+        corsProxy: NO_CORS_PROXY,
         onAuth: authCallback(authToken),
       }),
     catch: mapErrorTo(RepositoryError, 'Error in pushing to remote git repo'),
@@ -132,6 +133,7 @@ export const pullFromRemote = ({
         http: isoGitHttp,
         dir,
         remote,
+        corsProxy: NO_CORS_PROXY,
         onAuth: authCallback(authToken),
         fastForwardOnly: true,
       }),
