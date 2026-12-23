@@ -1,4 +1,5 @@
 import { type ElectronApplication, type Page } from '@playwright/test';
+import path from 'path';
 
 import {
   commitToBareRepository,
@@ -9,6 +10,8 @@ import {
 import { expect, test } from '../../shared/fixtures';
 import {
   commitChanges,
+  expectErrorNotification,
+  expectFileToContain,
   openRichTextDocumentExpectingContent,
   pullFromRemoteBranch,
   pushToRemoteBranch,
@@ -73,7 +76,7 @@ test.describe('pushing to GitHub', () => {
     });
 
     await openPaper({ window });
-    await typeInEditorAndWaitForDebounce({ window, text: ' in real time' });
+    await typeInEditorAndWaitForDebounce({ window, text: ' in small groups' });
     await commitChanges({ window, message: 'extend the abstract' });
 
     await pushToRemoteBranch({ window });
@@ -135,5 +138,67 @@ test.describe('pulling from GitHub', () => {
       ref: 'main',
     });
     expect(localCommitId).toBe(githubCommitId);
+  });
+
+  // Skipped until isomorphic-git refuses the pull before it moves the branch.
+  test.fixme('a pull that would overwrite uncommitted edits to the open document is refused and leaves the local branch as it was', async ({
+    electronApp,
+    window,
+    gitServer,
+    emptyProjectDir: localProjectDir,
+  }) => {
+    const githubRepository = await cloneAliceResearchRepository({
+      electronApp,
+      window,
+      gitServer,
+      localProjectDir,
+    });
+
+    await openPaper({ window });
+    await typeInEditorAndWaitForDebounce({ window, text: ' in small groups' });
+    await expectFileToContain({
+      filePath: path.join(localProjectDir, 'paper.md'),
+      text: 'in small groups',
+    });
+    const localCommitIdBeforePull = getCommitIdForRef({
+      repoDir: localProjectDir,
+      ref: 'HEAD',
+    });
+
+    commitToBareRepository({
+      repoDir: githubRepository.repoDir,
+      files: {
+        'paper.md':
+          '# Paper\n\nWe study how people write together.\n\nWe thank the reviewers.\n',
+      },
+      message: 'Add acknowledgments',
+    });
+
+    await pullFromRemoteBranch({ window });
+
+    await expectErrorNotification({
+      window,
+      message:
+        'An error happened when trying to pull changes from the remote project.',
+    });
+    await expect(window.locator('.ProseMirror')).toContainText(
+      'in small groups'
+    );
+
+    const localCommitId = getCommitIdForRef({
+      repoDir: localProjectDir,
+      ref: 'HEAD',
+    });
+    const fetchedCommitId = getCommitIdForRef({
+      repoDir: localProjectDir,
+      ref: 'origin/main',
+    });
+    const githubCommitId = getCommitIdForRef({
+      repoDir: githubRepository.repoDir,
+      ref: 'main',
+    });
+    expect(localCommitId).toBe(localCommitIdBeforePull);
+    // The pull got as far as fetching GitHub's commit before it was refused.
+    expect(fetchedCommitId).toBe(githubCommitId);
   });
 });

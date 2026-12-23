@@ -328,6 +328,140 @@ describe('pullFromRemote', () => {
     expect(commitId).toBe(localCommitId);
   });
 
+  // Skipped until isomorphic-git refuses the pull before it moves the branch.
+  it.skip('fails and leaves the local branch, the index and the files as they were when the remote commit changes a file that has uncommitted edits', async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+    const dir = await cloneOf({
+      url: serverRepo.url,
+      isoGitHttp: http,
+      authToken,
+    });
+    const localCommitId = getCommitIdForRef({ repoDir: dir, ref: 'HEAD' });
+    fs.writeFileSync(
+      path.join(dir, 'paper.md'),
+      '# Paper\n\nWe study how people write together.\n'
+    );
+    commitToBareRepository({
+      repoDir: serverRepo.dir,
+      files: { 'paper.md': '# Paper\n\nWe thank the reviewers.\n' },
+      message: 'Add acknowledgments',
+    });
+
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        pullFromRemote({
+          isoGitFs: fs,
+          isoGitHttp: http,
+          dir,
+          remote: remoteName,
+          authToken,
+        })
+      )
+    );
+
+    const commitId = getCommitIdForRef({ repoDir: dir, ref: 'HEAD' });
+    const stagedFiles = runGitCommand({
+      args: ['diff', '--cached', '--name-only'],
+      cwd: dir,
+    });
+    const paperContent = fs.readFileSync(path.join(dir, 'paper.md'), 'utf8');
+    expect(failure).toBeInstanceOf(RepositoryError);
+    expect(commitId).toBe(localCommitId);
+    expect(stagedFiles).toBe('');
+    expect(paperContent).toBe(
+      '# Paper\n\nWe study how people write together.\n'
+    );
+  });
+
+  it('pulls a commit made on the remote and keeps the uncommitted edits to a file the commit does not change', async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n', 'notes.md': '# Notes\n' },
+    });
+    const dir = await cloneOf({
+      url: serverRepo.url,
+      isoGitHttp: http,
+      authToken,
+    });
+    fs.writeFileSync(
+      path.join(dir, 'notes.md'),
+      '# Notes\n\nAsk the reviewers about the method.\n'
+    );
+    commitToBareRepository({
+      repoDir: serverRepo.dir,
+      files: { 'paper.md': '# Paper\n\nWe thank the reviewers.\n' },
+      message: 'Add acknowledgments',
+    });
+
+    await Effect.runPromise(
+      pullFromRemote({
+        isoGitFs: fs,
+        isoGitHttp: http,
+        dir,
+        remote: remoteName,
+        authToken,
+      })
+    );
+
+    const commitId = getCommitIdForRef({ repoDir: dir, ref: 'HEAD' });
+    const serverCommitId = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: 'main',
+    });
+    const paperContent = fs.readFileSync(path.join(dir, 'paper.md'), 'utf8');
+    const notesContent = fs.readFileSync(path.join(dir, 'notes.md'), 'utf8');
+    expect(commitId).toBe(serverCommitId);
+    expect(paperContent).toBe('# Paper\n\nWe thank the reviewers.\n');
+    expect(notesContent).toBe(
+      '# Notes\n\nAsk the reviewers about the method.\n'
+    );
+  });
+
+  it('leaves the local branch and the files as they were when the local branch is ahead of the remote one', async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+    const dir = await cloneOf({
+      url: serverRepo.url,
+      isoGitHttp: http,
+      authToken,
+    });
+    const localCommitId = await commitParagraph({
+      dir,
+      paragraph: 'We study how people write together.',
+    });
+
+    await Effect.runPromise(
+      pullFromRemote({
+        isoGitFs: fs,
+        isoGitHttp: http,
+        dir,
+        remote: remoteName,
+        authToken,
+      })
+    );
+
+    const commitId = getCommitIdForRef({ repoDir: dir, ref: 'HEAD' });
+    const paperContent = fs.readFileSync(path.join(dir, 'paper.md'), 'utf8');
+    expect(commitId).toBe(localCommitId);
+    expect(paperContent).toBe(
+      '# Paper\n\nWe study how people write together.\n'
+    );
+  });
+
   it('pulls a commit made on the remote into a pushed local branch that has no upstream set', async ({
     gitServer,
   }) => {
