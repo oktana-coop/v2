@@ -1,34 +1,17 @@
 import * as Effect from 'effect/Effect';
 import { pipe } from 'effect/Function';
-import * as Option from 'effect/Option';
 import { type PromiseFsClient as IsoGitFsApi } from 'isomorphic-git';
 
 import {
   setUserInfo as setUserInfoInGit,
   VersionControlRepositoryErrorTag,
 } from '../../../../../../modules/infrastructure/version-control';
-import { RepositoryError, ValidationError } from '../../../errors';
+import { RepositoryError } from '../../../errors';
 import { type ProjectId } from '../../../models';
 import { type ProjectStore } from '../../../ports';
 import { ensureProjectIdIsFsPath } from './project-id';
 
 type SetAuthorInfoArgs = Parameters<ProjectStore['setAuthorInfo']>[0];
-
-export const ensureAuthTokenIsProvided: (
-  authToken: string | undefined
-) => Effect.Effect<string, ValidationError, never> = (authToken) =>
-  pipe(
-    Option.fromNullable(authToken),
-    Option.match({
-      onNone: () =>
-        Effect.fail(
-          new ValidationError(
-            'Auth token must be provided to perform this operation'
-          )
-        ),
-      onSome: (token) => Effect.succeed(token),
-    })
-  );
 
 export const setAuthorInfo = ({
   isoGitFs,

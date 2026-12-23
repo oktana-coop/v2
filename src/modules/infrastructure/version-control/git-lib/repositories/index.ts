@@ -3,6 +3,7 @@ import git from 'isomorphic-git';
 import path from 'path';
 
 import { mapErrorTo } from '../../../../../utils/errors';
+import { type FindHttpAuthorization } from '../../../../auth';
 import { RepositoryError } from '../../errors';
 import { authCallback, NO_CORS_PROXY } from '../auth';
 import { pathExists } from '../fs-utils';
@@ -18,7 +19,7 @@ export const repositoryExists = ({
 
 type CloneRepositoryArgs = IsoGitDeps & {
   url: string;
-  authToken: string;
+  findHttpAuthorization: FindHttpAuthorization;
 };
 
 export const cloneRepository = ({
@@ -26,7 +27,7 @@ export const cloneRepository = ({
   isoGitHttp,
   dir,
   url,
-  authToken,
+  findHttpAuthorization,
 }: CloneRepositoryArgs): Effect.Effect<void, RepositoryError, never> =>
   Effect.tryPromise({
     try: () =>
@@ -36,7 +37,7 @@ export const cloneRepository = ({
         dir,
         url,
         corsProxy: NO_CORS_PROXY,
-        onAuth: authCallback(authToken),
+        onAuth: authCallback(findHttpAuthorization),
       }),
     catch: mapErrorTo(RepositoryError, 'Error in cloning git repo'),
   });

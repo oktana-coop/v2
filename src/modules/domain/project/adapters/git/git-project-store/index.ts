@@ -4,6 +4,7 @@ import {
   type PromiseFsClient as IsoGitFsApi,
 } from 'isomorphic-git';
 
+import { type FindHttpAuthorization } from '../../../../../../modules/auth';
 import { type DocumentAnalyzer } from '../../../../../../modules/domain/rich-text';
 import {
   type DirectoryWatcher,
@@ -31,6 +32,7 @@ export const createAdapter = ({
   isoGitFs,
   filesystem,
   isoGitHttp,
+  findHttpAuthorization,
   documentAnalyzer,
   directoryWatcher,
   assetsDirName = DEFAULT_ASSETS_DIR_NAME,
@@ -42,6 +44,7 @@ export const createAdapter = ({
   isoGitFs: IsoGitFsApi;
   filesystem: Filesystem;
   isoGitHttp: IsoGitHttpApi;
+  findHttpAuthorization: FindHttpAuthorization;
   documentAnalyzer: DocumentAnalyzer;
   directoryWatcher: DirectoryWatcher;
   // Folder for new asset insertions, relative to the project root. Defaults
@@ -49,7 +52,12 @@ export const createAdapter = ({
   // setting.
   assetsDirName?: string;
 }): ProjectStore => {
-  const projectOps = createProjectOps({ isoGitFs, isoGitHttp, filesystem });
+  const projectOps = createProjectOps({
+    isoGitFs,
+    isoGitHttp,
+    findHttpAuthorization,
+    filesystem,
+  });
 
   const assetOps = createAssetOps({
     isoGitFs,
@@ -74,7 +82,11 @@ export const createAdapter = ({
 
   const branchingOps = createBranchingOps({ isoGitFs, currentBranchMutex });
 
-  const remoteOps = createRemoteOps({ isoGitFs, isoGitHttp });
+  const remoteOps = createRemoteOps({
+    isoGitFs,
+    isoGitHttp,
+    findHttpAuthorization,
+  });
 
   const mergingOps = createMergingOps({ isoGitFs });
 

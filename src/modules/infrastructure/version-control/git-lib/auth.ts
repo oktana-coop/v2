@@ -1,6 +1,11 @@
-import { type GitAuth } from 'isomorphic-git';
+import * as Effect from 'effect/Effect';
+import { pipe } from 'effect/Function';
+import { type AuthCallback, type GitAuth } from 'isomorphic-git';
 
-export const GITHUB_ORIGIN = 'https://github.com';
+import {
+  type FindHttpAuthorization,
+  type HttpAuthorization,
+} from '../../../auth';
 
 // `http.corsProxy` in a project's Git config is meant for Git in the browser.
 // Stops isomorphic-git from using it, so that the login token is never
@@ -9,16 +14,19 @@ export const GITHUB_ORIGIN = 'https://github.com';
 // Git config, which is undesired in this case.
 export const NO_CORS_PROXY = '';
 
-export const authCallback =
-  (authToken: string) =>
-  (url: string): GitAuth | undefined => {
-    // TODO: Take the origin from the caller when a second sync provider is added.
-    if (!url.toLowerCase().startsWith(`${GITHUB_ORIGIN}/`)) {
-      return undefined;
-    }
+const toGitAuth = (authorization: HttpAuthorization): GitAuth => {
+  switch (authorization.scheme) {
+    case 'basic':
+      return {
+        username: authorization.username,
+        password: authorization.password,
+      };
+    case 'bearer':
+      return { headers: { Authorization: `Bearer ${authorization.token}` } };
+  }
+};
 
-    return {
-      username: 'oauth2', // arbitrary / doesn't matter for token auth
-      password: authToken,
-    };
-  };
+export const authCallback =
+  (findHttpAuthorization: FindHttpAuthorization): AuthCallback =>
+  (url) =>
+    Effect.runPromise(pipe(findHttpAuthorization(url), Effect.map(toGitAuth)));

@@ -157,10 +157,7 @@ describe('createProject', () => {
   describe('when cloning', () => {
     it('does not snapshot the cloned repo, which has its own history', async () => {
       await Effect.runPromise(
-        createProject({
-          cloneUrl: 'https://example.com/repo.git',
-          authToken: 'token',
-        })
+        createProject({ cloneUrl: 'https://example.com/repo.git' })
       );
 
       expect(mockCloneRepository).toHaveBeenCalledWith(

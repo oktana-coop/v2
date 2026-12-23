@@ -3,19 +3,20 @@ import { pipe } from 'effect/Function';
 import git from 'isomorphic-git';
 
 import { mapErrorTo } from '../../../../../utils/errors';
+import { type FindHttpAuthorization } from '../../../../auth';
 import { NotFoundError, RepositoryError } from '../../errors';
 import { authCallback, NO_CORS_PROXY } from '../auth';
 import { IsoGitDeps } from '../types';
 
 type ValidateRemoteConnectivityAndAuthArgs = Pick<IsoGitDeps, 'isoGitHttp'> & {
   url: string;
-  authToken: string;
+  findHttpAuthorization: FindHttpAuthorization;
 };
 
 const validateRemoteConnectivityAndAuth = ({
   isoGitHttp,
   url,
-  authToken,
+  findHttpAuthorization,
 }: ValidateRemoteConnectivityAndAuthArgs): Effect.Effect<
   void,
   RepositoryError,
@@ -26,7 +27,7 @@ const validateRemoteConnectivityAndAuth = ({
       git.getRemoteInfo({
         http: isoGitHttp,
         url,
-        onAuth: authCallback(authToken),
+        onAuth: authCallback(findHttpAuthorization),
       }),
     catch: mapErrorTo(
       RepositoryError,
@@ -65,13 +66,13 @@ export const validateAndAddRemote = ({
   dir,
   name,
   url,
-  authToken,
+  findHttpAuthorization,
 }: ValidateAndAddRemoteArgs): Effect.Effect<void, RepositoryError, never> =>
   pipe(
     validateRemoteConnectivityAndAuth({
       isoGitHttp,
       url,
-      authToken,
+      findHttpAuthorization,
     }),
     Effect.flatMap(() =>
       addRemote({
@@ -85,7 +86,7 @@ export const validateAndAddRemote = ({
 
 export type PushToRemoteArgs = IsoGitDeps & {
   remote: string;
-  authToken: string;
+  findHttpAuthorization: FindHttpAuthorization;
 };
 
 export const pushToRemote = ({
@@ -93,7 +94,7 @@ export const pushToRemote = ({
   isoGitHttp,
   dir,
   remote,
-  authToken,
+  findHttpAuthorization,
 }: PushToRemoteArgs): Effect.Effect<void, RepositoryError, never> =>
   Effect.tryPromise({
     try: () =>
@@ -103,14 +104,14 @@ export const pushToRemote = ({
         dir,
         remote,
         corsProxy: NO_CORS_PROXY,
-        onAuth: authCallback(authToken),
+        onAuth: authCallback(findHttpAuthorization),
       }),
     catch: mapErrorTo(RepositoryError, 'Error in pushing to remote git repo'),
   });
 
 export type PullFromRemoteArgs = IsoGitDeps & {
   remote: string;
-  authToken: string;
+  findHttpAuthorization: FindHttpAuthorization;
 };
 
 export const pullFromRemote = ({
@@ -118,7 +119,7 @@ export const pullFromRemote = ({
   isoGitHttp,
   dir,
   remote,
-  authToken,
+  findHttpAuthorization,
 }: PullFromRemoteArgs): Effect.Effect<void, RepositoryError, never> =>
   Effect.tryPromise({
     try: () =>
@@ -128,7 +129,7 @@ export const pullFromRemote = ({
         dir,
         remote,
         corsProxy: NO_CORS_PROXY,
-        onAuth: authCallback(authToken),
+        onAuth: authCallback(findHttpAuthorization),
       }),
     catch: mapErrorTo(RepositoryError, 'Error in pulling from remote git repo'),
   });

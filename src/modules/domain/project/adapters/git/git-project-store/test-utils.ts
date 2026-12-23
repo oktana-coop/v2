@@ -4,6 +4,7 @@ import {
 } from 'isomorphic-git';
 import { vi } from 'vitest';
 
+import { type FindHttpAuthorization } from '../../../../../auth';
 import { type DocumentAnalyzer } from '../../../../../domain/rich-text';
 import {
   type DirectoryWatcher,
@@ -59,6 +60,7 @@ export const buildTestStore = () =>
     isoGitFs: {} as IsoGitFsApi,
     filesystem: mockFilesystem as Filesystem,
     isoGitHttp: {} as IsoGitHttpApi,
+    findHttpAuthorization: vi.fn<FindHttpAuthorization>(),
     documentAnalyzer: mockDocumentAnalyzer,
     directoryWatcher: mockDirectoryWatcher,
   });

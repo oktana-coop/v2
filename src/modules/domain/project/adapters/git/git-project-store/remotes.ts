@@ -5,6 +5,7 @@ import {
   type PromiseFsClient as IsoGitFsApi,
 } from 'isomorphic-git';
 
+import { type FindHttpAuthorization } from '../../../../../../modules/auth';
 import {
   findRemoteByName as findGitRemoteByName,
   listRemotes as listGitRemotes,
@@ -16,7 +17,6 @@ import {
 } from '../../../../../../modules/infrastructure/version-control';
 import { NotFoundError, RepositoryError } from '../../../errors';
 import { type ProjectStore } from '../../../ports';
-import { ensureAuthTokenIsProvided } from './auth';
 import { ensureProjectIdIsFsPath } from './project-id';
 
 type RemoteOps = Pick<
@@ -31,20 +31,20 @@ type RemoteOps = Pick<
 export const createRemoteOps = ({
   isoGitFs,
   isoGitHttp,
+  findHttpAuthorization,
 }: {
   isoGitFs: IsoGitFsApi;
   isoGitHttp: IsoGitHttpApi;
+  findHttpAuthorization: FindHttpAuthorization;
 }): RemoteOps => {
   const addRemoteProject: RemoteOps['addRemoteProject'] = ({
     projectId,
     remoteName = 'origin',
     remoteUrl,
-    authToken: authTokenInput,
   }) =>
-    Effect.Do.pipe(
-      Effect.bind('authToken', () => ensureAuthTokenIsProvided(authTokenInput)),
-      Effect.bind('projectPath', () => ensureProjectIdIsFsPath(projectId)),
-      Effect.flatMap(({ authToken, projectPath }) =>
+    pipe(
+      ensureProjectIdIsFsPath(projectId),
+      Effect.flatMap((projectPath) =>
         pipe(
           validateAndAddRemote({
             isoGitFs,
@@ -52,7 +52,7 @@ export const createRemoteOps = ({
             dir: projectPath,
             name: remoteName,
             url: remoteUrl,
-            authToken,
+            findHttpAuthorization,
           }),
           Effect.catchTag(VersionControlRepositoryErrorTag, (err) =>
             Effect.fail(new RepositoryError(err.message))
@@ -115,19 +115,17 @@ export const createRemoteOps = ({
   const pushToRemoteProject: RemoteOps['pushToRemoteProject'] = ({
     projectId,
     remoteName = 'origin',
-    authToken: authTokenInput,
   }) =>
-    Effect.Do.pipe(
-      Effect.bind('authToken', () => ensureAuthTokenIsProvided(authTokenInput)),
-      Effect.bind('projectPath', () => ensureProjectIdIsFsPath(projectId)),
-      Effect.flatMap(({ authToken, projectPath }) =>
+    pipe(
+      ensureProjectIdIsFsPath(projectId),
+      Effect.flatMap((projectPath) =>
         pipe(
           pushToRemoteGitRepo({
             isoGitFs,
             isoGitHttp,
             dir: projectPath,
             remote: remoteName,
-            authToken,
+            findHttpAuthorization,
           }),
           Effect.catchTag(VersionControlRepositoryErrorTag, (err) =>
             Effect.fail(new RepositoryError(err.message))
@@ -139,19 +137,17 @@ export const createRemoteOps = ({
   const pullFromRemoteProject: RemoteOps['pullFromRemoteProject'] = ({
     projectId,
     remoteName = 'origin',
-    authToken: authTokenInput,
   }) =>
-    Effect.Do.pipe(
-      Effect.bind('authToken', () => ensureAuthTokenIsProvided(authTokenInput)),
-      Effect.bind('projectPath', () => ensureProjectIdIsFsPath(projectId)),
-      Effect.flatMap(({ authToken, projectPath }) =>
+    pipe(
+      ensureProjectIdIsFsPath(projectId),
+      Effect.flatMap((projectPath) =>
         pipe(
           pullFromRemoteGitRepo({
             isoGitFs,
             isoGitHttp,
             dir: projectPath,
             remote: remoteName,
-            authToken,
+            findHttpAuthorization,
           }),
           Effect.catchTag(VersionControlRepositoryErrorTag, (err) =>
             Effect.fail(new RepositoryError(err.message))

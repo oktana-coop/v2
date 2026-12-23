@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import * as Effect from 'effect/Effect';
 import http from 'isomorphic-git/http/node';
 
+import { type FindHttpAuthorization } from '../../../../../../../modules/auth';
 import { type DocumentAnalyzer } from '../../../../../../../modules/domain/rich-text';
 import { type DirectoryWatcher } from '../../../../../../../modules/infrastructure/filesystem';
 import { DEFAULT_ASSETS_DIR_NAME } from '../../../../constants';
@@ -12,15 +13,17 @@ import { createAdapter as createProjectStoreAdapter } from '../../git-project-st
 export const createAdapter = ({
   documentAnalyzer,
   directoryWatcher,
+  findHttpAuthorization,
   assetsDirName = DEFAULT_ASSETS_DIR_NAME,
 }: {
   documentAnalyzer: DocumentAnalyzer;
   directoryWatcher: DirectoryWatcher;
+  findHttpAuthorization: FindHttpAuthorization;
   assetsDirName?: string;
 }): ProjectStoreManager => {
   const openOrCreateProject: ProjectStoreManager['openOrCreateProject'] =
     ({ filesystem }) =>
-    ({ username, email, cloneUrl, authToken }) =>
+    ({ username, email, cloneUrl }) =>
       Effect.Do.pipe(
         Effect.bind('directory', () => filesystem.openDirectory()),
         Effect.bind('projectStore', () =>
@@ -28,6 +31,7 @@ export const createAdapter = ({
             createProjectStoreAdapter({
               isoGitFs: fs,
               isoGitHttp: http,
+              findHttpAuthorization,
               filesystem,
               documentAnalyzer,
               directoryWatcher,
@@ -39,7 +43,6 @@ export const createAdapter = ({
           projectStore.createProject({
             path: directory.path,
             cloneUrl,
-            authToken,
             username,
             email,
           })
@@ -82,6 +85,7 @@ export const createAdapter = ({
             createProjectStoreAdapter({
               isoGitFs: fs,
               isoGitHttp: http,
+              findHttpAuthorization,
               filesystem,
               documentAnalyzer,
               directoryWatcher,

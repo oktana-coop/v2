@@ -1,47 +1,51 @@
+import * as Effect from 'effect/Effect';
+
+import { type FindHttpAuthorization, NotFoundError } from '../../../auth';
 import { authCallback } from './auth';
 
-const authToken = 'ghu_alice';
+const url = 'https://git.example.com/alice/paper.git';
 
 describe('authCallback', () => {
-  it.each([
-    'https://github.com/alice/paper.git',
-    'https://GitHub.com/alice/paper.git',
-  ])('gives the token as the login for %s', (url) => {
-    const login = authCallback(authToken)(url);
+  it('asks for the authorization of the URL that asked for a login', async () => {
+    const findHttpAuthorization = vi.fn<FindHttpAuthorization>(() =>
+      Effect.succeed({ scheme: 'bearer', token: 'forge_alice' })
+    );
 
-    expect(login).toEqual({ username: 'oauth2', password: authToken });
+    await authCallback(findHttpAuthorization)(url, {});
+
+    expect(findHttpAuthorization).toHaveBeenCalledWith(url);
   });
 
-  it.each([
-    ['another host', 'https://git.example.com/alice/paper.git'],
-    ['github.com without HTTPS', 'http://github.com/alice/paper.git'],
-    ['github.com on another port', 'https://github.com:8443/alice/paper.git'],
-    [
-      'github.com with the default port written out',
-      'https://github.com:443/alice/paper.git',
-    ],
-    ['a subdomain of github.com', 'https://pages.github.com/alice/paper.git'],
-    [
-      'a host that starts with github.com',
-      'https://github.com.example.com/alice/paper.git',
-    ],
-    ['a host that ends with github.com', 'https://notgithub.com/paper.git'],
-    [
-      'github.com in the path of another host',
-      'https://git.example.com/github.com/alice/paper.git',
-    ],
-    [
-      'github.com as the username for another host',
-      'https://github.com@git.example.com/alice/paper.git',
-    ],
-    [
-      'github.com with a percent-encoded letter',
-      'https://github.co%6D/alice/paper.git',
-    ],
-    ['github.com after an empty host', 'https:///github.com/alice/paper.git'],
-  ])('gives no login for %s', (_, url) => {
-    const login = authCallback(authToken)(url);
+  it('gives the username and password of a Basic authorization as the login', async () => {
+    const findHttpAuthorization: FindHttpAuthorization = () =>
+      Effect.succeed({
+        scheme: 'basic',
+        username: 'alice',
+        password: 'ghu_alice',
+      });
 
-    expect(login).toBeUndefined();
+    const login = await authCallback(findHttpAuthorization)(url, {});
+
+    expect(login).toEqual({ username: 'alice', password: 'ghu_alice' });
+  });
+
+  it('gives the token of a Bearer authorization as an Authorization header', async () => {
+    const findHttpAuthorization: FindHttpAuthorization = () =>
+      Effect.succeed({ scheme: 'bearer', token: 'forge_alice' });
+
+    const login = await authCallback(findHttpAuthorization)(url, {});
+
+    expect(login).toEqual({
+      headers: { Authorization: 'Bearer forge_alice' },
+    });
+  });
+
+  it('fails when no authorization is found for the URL', async () => {
+    const findHttpAuthorization: FindHttpAuthorization = () =>
+      Effect.fail(new NotFoundError('No saved token'));
+
+    const login = authCallback(findHttpAuthorization)(url, {});
+
+    await expect(login).rejects.toThrow('No saved token');
   });
 });

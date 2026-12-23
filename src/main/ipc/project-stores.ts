@@ -4,6 +4,7 @@ import { ipcMain } from 'electron';
 
 import {
   type EncryptedStore,
+  findSyncProviderHttpAuthorization,
   getValidGithubAccessToken,
 } from '../../modules/auth/node';
 import {
@@ -86,43 +87,34 @@ export const registerProjectStoresEvents = ({
   const projectStoreManager = createNodeGitProjectStoreManagerAdapter({
     documentAnalyzer,
     directoryWatcher,
+    findHttpAuthorization: findSyncProviderHttpAuthorization({
+      encryptedStore,
+    }),
   });
 
   registerStoreManagerEvents({
     projectStoreManager,
     filesystem,
-    encryptedStore,
   });
-  registerProjectStoreEvents({ encryptedStore });
+  registerProjectStoreEvents();
   registerVersionControlSyncProvidersEvents({ encryptedStore });
 };
 
 const registerStoreManagerEvents = ({
   projectStoreManager,
   filesystem,
-  encryptedStore,
 }: {
   projectStoreManager: ProjectStoreManager;
   filesystem: Filesystem;
-  encryptedStore: EncryptedStore;
 }) => {
   ipcMain.handle(
     'open-or-create-project',
     async (_, { username, email, cloneUrl }: OpenOrCreateProjectArgs) =>
       Effect.runPromise(
         pipe(
-          cloneUrl
-            ? pipe(
-                getValidGithubAccessToken({ encryptedStore })(),
-                Effect.flatMap((userToken) =>
-                  projectStoreManager.openOrCreateProject({
-                    filesystem,
-                  })({ username, email, cloneUrl, authToken: userToken })
-                )
-              )
-            : projectStoreManager.openOrCreateProject({
-                filesystem,
-              })({ username, email }),
+          projectStoreManager.openOrCreateProject({
+            filesystem,
+          })({ username, email, cloneUrl }),
           Effect.tap(({ projectId, projectStore }) =>
             setProjectStore(projectId, projectStore)
           ),
@@ -179,11 +171,7 @@ const registerStoreManagerEvents = ({
   );
 };
 
-const registerProjectStoreEvents = ({
-  encryptedStore,
-}: {
-  encryptedStore: EncryptedStore;
-}) => {
+const registerProjectStoreEvents = () => {
   ipcMain.handle(
     'project-store:create-project',
     async (_, args: CreateProjectArgs) =>
@@ -535,17 +523,7 @@ const registerProjectStoreEvents = ({
       runPromiseSerializingErrorsForIPC(
         pipe(
           getProjectStore(args.projectId),
-          Effect.flatMap((projectStore) =>
-            pipe(
-              getValidGithubAccessToken({ encryptedStore })(),
-              Effect.flatMap((userToken) =>
-                projectStore.addRemoteProject({
-                  ...args,
-                  authToken: userToken,
-                })
-              )
-            )
-          )
+          Effect.flatMap((projectStore) => projectStore.addRemoteProject(args))
         )
       )
   );
@@ -583,15 +561,7 @@ const registerProjectStoreEvents = ({
         pipe(
           getProjectStore(args.projectId),
           Effect.flatMap((projectStore) =>
-            pipe(
-              getValidGithubAccessToken({ encryptedStore })(),
-              Effect.flatMap((userToken) =>
-                projectStore.pushToRemoteProject({
-                  ...args,
-                  authToken: userToken,
-                })
-              )
-            )
+            projectStore.pushToRemoteProject(args)
           )
         )
       )
@@ -604,15 +574,7 @@ const registerProjectStoreEvents = ({
         pipe(
           getProjectStore(args.projectId),
           Effect.flatMap((projectStore) =>
-            pipe(
-              getValidGithubAccessToken({ encryptedStore })(),
-              Effect.flatMap((userToken) =>
-                projectStore.pullFromRemoteProject({
-                  ...args,
-                  authToken: userToken,
-                })
-              )
-            )
+            projectStore.pullFromRemoteProject(args)
           )
         )
       )

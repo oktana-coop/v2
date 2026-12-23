@@ -8,39 +8,18 @@ import {
   SyncProviderAuthError,
 } from '../../errors';
 import { type EncryptedStore } from '../../ports/encrypted-store';
+import { createInMemoryEncryptedStore } from '../test-utils';
 import {
   disconnectFromGithub,
+  getGithubHttpAuthorization,
   getValidGithubAccessToken,
   type GithubAccessTokenInfo,
   githubAuthUsingDeviceFlow,
+  isGithubHttpsUrl,
 } from './index';
 
 const tokenFileName = 'github-auth.bin';
 const now = new Date('2026-12-18T12:00:00Z').getTime();
-
-const createInMemoryEncryptedStore = (
-  files: Record<string, string> = {}
-): EncryptedStore => {
-  const stored = new Map(Object.entries(files));
-
-  return {
-    encryptAndSaveToFile: ({ fileName, content }) =>
-      Effect.sync(() => {
-        stored.set(fileName, content);
-      }),
-    readFromFileAndDecrypt: ({ fileName }) =>
-      Effect.suspend(() => {
-        const content = stored.get(fileName);
-        return content === undefined
-          ? Effect.fail(new NotFoundError('Encrypted file not found'))
-          : Effect.succeed(content);
-      }),
-    deleteEncryptedFile: ({ fileName }) =>
-      Effect.sync(() => {
-        stored.delete(fileName);
-      }),
-  };
-};
 
 const readSavedTokenInfo = async (encryptedStore: EncryptedStore) => {
   const content = await Effect.runPromise(
@@ -229,6 +208,76 @@ describe('getValidGithubAccessToken', () => {
     );
 
     expect(failure).toBeInstanceOf(DataIntegrityError);
+  });
+});
+
+describe('isGithubHttpsUrl', () => {
+  it.each([
+    'https://github.com/alice/paper.git',
+    'https://GitHub.com/alice/paper.git',
+  ])('is true for %s', (url) => {
+    expect(isGithubHttpsUrl(url)).toBe(true);
+  });
+
+  it.each([
+    ['another host', 'https://git.example.com/alice/paper.git'],
+    ['github.com without HTTPS', 'http://github.com/alice/paper.git'],
+    ['github.com on another port', 'https://github.com:8443/alice/paper.git'],
+    [
+      'github.com with the default port written out',
+      'https://github.com:443/alice/paper.git',
+    ],
+    ['a subdomain of github.com', 'https://pages.github.com/alice/paper.git'],
+    [
+      'a host that starts with github.com',
+      'https://github.com.example.com/alice/paper.git',
+    ],
+    ['a host that ends with github.com', 'https://notgithub.com/paper.git'],
+    [
+      'github.com in the path of another host',
+      'https://git.example.com/github.com/alice/paper.git',
+    ],
+    [
+      'github.com as the username for another host',
+      'https://github.com@git.example.com/alice/paper.git',
+    ],
+    [
+      'github.com with a percent-encoded letter',
+      'https://github.co%6D/alice/paper.git',
+    ],
+    ['github.com after an empty host', 'https:///github.com/alice/paper.git'],
+  ])('is false for %s', (_, url) => {
+    expect(isGithubHttpsUrl(url)).toBe(false);
+  });
+});
+
+describe('getGithubHttpAuthorization', () => {
+  it('gives the valid token as a Basic authorization', async () => {
+    const encryptedStore = createInMemoryEncryptedStore({
+      [tokenFileName]: JSON.stringify(
+        createTokenInfo({ accessToken: 'ghu_alice', expiresInMs: 2 * 60_000 })
+      ),
+    });
+
+    const authorization = await Effect.runPromise(
+      getGithubHttpAuthorization({ encryptedStore })()
+    );
+
+    expect(authorization).toEqual({
+      scheme: 'basic',
+      username: 'oauth2',
+      password: 'ghu_alice',
+    });
+  });
+
+  it('fails with a not-found error when no token is saved', async () => {
+    const encryptedStore = createInMemoryEncryptedStore();
+
+    const failure = await Effect.runPromise(
+      Effect.flip(getGithubHttpAuthorization({ encryptedStore })())
+    );
+
+    expect(failure).toBeInstanceOf(NotFoundError);
   });
 });
 

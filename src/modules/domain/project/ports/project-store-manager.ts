@@ -41,7 +41,6 @@ export type OpenOrCreateProjectDeps = {
 
 export type OpenOrCreateProjectArgs = UserInfo & {
   cloneUrl?: string;
-  authToken?: string;
 };
 
 export type OpenOrCreateProjectResult = {

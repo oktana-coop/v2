@@ -6,6 +6,7 @@ import * as Effect from 'effect/Effect';
 import { type HttpClient as IsoGitHttpApi } from 'isomorphic-git';
 import { onTestFinished, test } from 'vitest';
 
+import { type FindHttpAuthorization, NotFoundError } from '../../../../auth';
 import {
   type GitServer,
   runGitCommand,
@@ -23,7 +24,13 @@ export const it = test.extend<{ gitServer: GitServer }>({
   },
 });
 
-export const authToken = 'ghu_token';
+export const findNoHttpAuthorization: FindHttpAuthorization = () =>
+  Effect.fail(new NotFoundError('No authorization for the URL'));
+
+export const findBasicHttpAuthorization =
+  (password: string): FindHttpAuthorization =>
+  () =>
+    Effect.succeed({ scheme: 'basic', username: 'alice', password });
 
 export const createTempDir = ({
   prefix = 'git-lib-',
@@ -36,15 +43,21 @@ export const createTempDir = ({
 export const cloneOf = async ({
   url,
   isoGitHttp,
-  authToken,
+  findHttpAuthorization,
 }: {
   url: string;
   isoGitHttp: IsoGitHttpApi;
-  authToken: string;
+  findHttpAuthorization: FindHttpAuthorization;
 }) => {
   const dir = createTempDir({ prefix: 'git-lib-clone-' });
   await Effect.runPromise(
-    cloneRepository({ isoGitFs: fs, isoGitHttp, dir, url, authToken })
+    cloneRepository({
+      isoGitFs: fs,
+      isoGitHttp,
+      dir,
+      url,
+      findHttpAuthorization,
+    })
   );
   await Effect.runPromise(
     setUserInfo({

@@ -5,6 +5,7 @@ import git, {
   type PromiseFsClient as IsoGitFsApi,
 } from 'isomorphic-git';
 
+import { type FindHttpAuthorization } from '../../../../../../modules/auth';
 import {
   type Filesystem,
   FilesystemRepositoryErrorTag,
@@ -33,7 +34,7 @@ import {
   type ProjectId,
 } from '../../../models';
 import { type ProjectStore } from '../../../ports';
-import { ensureAuthTokenIsProvided, setAuthorInfo } from './auth';
+import { setAuthorInfo } from './auth';
 import { getCurrentBranch } from './branching';
 import { ensureProjectIdIsFsPath } from './project-id';
 
@@ -108,36 +109,31 @@ type ProjectOps = Pick<
 export const createProjectOps = ({
   isoGitFs,
   isoGitHttp,
+  findHttpAuthorization,
   filesystem,
 }: {
   isoGitFs: IsoGitFsApi;
   isoGitHttp: IsoGitHttpApi;
+  findHttpAuthorization: FindHttpAuthorization;
   filesystem: Filesystem;
 }): ProjectOps => {
   const cloneProject = ({
     projectPath,
     cloneUrl,
-    authToken: authTokenInput,
   }: {
     projectPath: ProjectId;
     cloneUrl: string;
-    authToken: string | undefined;
   }) =>
     pipe(
-      ensureAuthTokenIsProvided(authTokenInput),
-      Effect.flatMap((authToken) =>
-        pipe(
-          cloneGitRepo({
-            isoGitFs,
-            isoGitHttp,
-            dir: projectPath,
-            url: cloneUrl,
-            authToken,
-          }),
-          Effect.catchTag(VersionControlRepositoryErrorTag, (err) =>
-            Effect.fail(new RepositoryError(err.message))
-          )
-        )
+      cloneGitRepo({
+        isoGitFs,
+        isoGitHttp,
+        dir: projectPath,
+        url: cloneUrl,
+        findHttpAuthorization,
+      }),
+      Effect.catchTag(VersionControlRepositoryErrorTag, (err) =>
+        Effect.fail(new RepositoryError(err.message))
       )
     );
 
@@ -196,7 +192,6 @@ export const createProjectOps = ({
   const createProject: ProjectOps['createProject'] = ({
     path,
     cloneUrl,
-    authToken,
     username,
     email,
   }) =>
@@ -207,7 +202,7 @@ export const createProjectOps = ({
       }),
       Effect.tap((projectPath) =>
         cloneUrl
-          ? cloneProject({ projectPath, cloneUrl, authToken })
+          ? cloneProject({ projectPath, cloneUrl })
           : setUpVersioning(projectPath)
       ),
       Effect.tap((projectPath) =>

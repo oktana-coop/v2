@@ -17,11 +17,13 @@ import {
 import {
   type GithubDeviceFlowVerificationInfo,
   type GithubUserInfo,
+  type HttpAuthorization,
 } from '../../models';
 import { EncryptedStore } from '../../ports/encrypted-store';
 
 type UserResponse = Endpoints['GET /user']['response']['data'];
 
+const GITHUB_ORIGIN = 'https://github.com';
 const DEVICE_CODE_URL = 'https://github.com/login/device/code';
 const ACCESS_TOKEN_URL = 'https://github.com/login/oauth/access_token';
 const ACCESS_TOKEN_GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:device_code';
@@ -451,4 +453,30 @@ export const getValidGithubAccessToken =
         })
       ),
       Effect.map(({ accessToken }) => accessToken)
+    );
+
+export const isGithubHttpsUrl = (url: string): boolean =>
+  url.toLowerCase().startsWith(`${GITHUB_ORIGIN}/`);
+
+type GetGithubHttpAuthorizationDeps = {
+  encryptedStore: EncryptedStore;
+};
+
+export const getGithubHttpAuthorization =
+  ({ encryptedStore }: GetGithubHttpAuthorizationDeps) =>
+  (): Effect.Effect<
+    HttpAuthorization,
+    | SyncProviderAuthError
+    | DataIntegrityError
+    | RepositoryError
+    | NotFoundError,
+    never
+  > =>
+    pipe(
+      getValidGithubAccessToken({ encryptedStore })(),
+      Effect.map((token) => ({
+        scheme: 'basic',
+        username: 'oauth2', // arbitrary / doesn't matter for token auth
+        password: token,
+      }))
     );

@@ -5,6 +5,7 @@ import path from 'node:path';
 import * as Effect from 'effect/Effect';
 import http from 'isomorphic-git/http/node';
 
+import { type FindHttpAuthorization, NotFoundError } from '../../../../auth';
 import { RepositoryError } from '../../errors';
 import {
   createFakeGithubHttpClient,
@@ -12,7 +13,12 @@ import {
   getCommitIdForRef,
   runGitCommand,
 } from '../../git-testing';
-import { authToken, createTempDir, it } from '../integration-tests/setup';
+import {
+  createTempDir,
+  findBasicHttpAuthorization,
+  findNoHttpAuthorization,
+  it,
+} from '../integration-tests/setup';
 import { cloneRepository } from './index';
 
 const githubUrl = 'https://github.com/alice/paper.git';
@@ -36,7 +42,7 @@ describe('cloneRepository', () => {
         isoGitHttp: http,
         dir,
         url: serverRepo.url,
-        authToken,
+        findHttpAuthorization: findNoHttpAuthorization,
       })
     );
 
@@ -71,7 +77,7 @@ describe('cloneRepository', () => {
         isoGitHttp: http,
         dir,
         url: serverRepo.url,
-        authToken,
+        findHttpAuthorization: findNoHttpAuthorization,
       })
     );
 
@@ -82,8 +88,8 @@ describe('cloneRepository', () => {
     expect(currentBranch).toBe(defaultBranch);
   });
 
-  describe('from github.com', () => {
-    it('uses the token as the login', async ({ gitServer }) => {
+  describe('when the remote asks for a login', () => {
+    it('uses the authorization found', async ({ gitServer }) => {
       const serverRepo = createRepositoryOnServer({
         server: gitServer,
         name: 'alice/paper',
@@ -101,7 +107,7 @@ describe('cloneRepository', () => {
           isoGitHttp: fakeGithubClient,
           dir,
           url: githubUrl,
-          authToken: githubToken,
+          findHttpAuthorization: findBasicHttpAuthorization(githubToken),
         })
       );
 
@@ -113,7 +119,9 @@ describe('cloneRepository', () => {
       expect(commitId).toBe(serverCommitId);
     });
 
-    it('fails with a different token', async ({ gitServer }) => {
+    it('fails when the remote refuses the authorization found', async ({
+      gitServer,
+    }) => {
       createRepositoryOnServer({
         server: gitServer,
         name: 'alice/paper',
@@ -132,50 +140,55 @@ describe('cloneRepository', () => {
             isoGitHttp: fakeGithubClient,
             dir,
             url: githubUrl,
-            authToken: 'ghu_other',
+            findHttpAuthorization: findBasicHttpAuthorization('ghu_other'),
           })
         )
       );
 
       expect(failure).toBeInstanceOf(RepositoryError);
     });
-  });
 
-  it('does not use the token as the login for a host other than github.com', async ({
-    gitServer,
-  }) => {
-    const serverRepo = createRepositoryOnServer({
-      server: gitServer,
-      name: 'alice/paper',
-      files: { 'paper.md': '# Paper\n' },
+    it('asks for the authorization of its URL, and sends no login when there is none', async ({
+      gitServer,
+    }) => {
+      const serverRepo = createRepositoryOnServer({
+        server: gitServer,
+        name: 'alice/paper',
+        files: { 'paper.md': '# Paper\n' },
+      });
+
+      const clientAskingForToken = createFakeGithubHttpClient({
+        githubReplacementUrl: gitServer.url,
+        acceptedToken: githubToken,
+      });
+
+      const findHttpAuthorization = vi.fn<FindHttpAuthorization>(() =>
+        Effect.fail(new NotFoundError('No authorization for the URL'))
+      );
+
+      const dir = createTempDir({ prefix: 'git-lib-clone-' });
+
+      const requestSpy = vi.spyOn(clientAskingForToken, 'request');
+
+      const failure = await Effect.runPromise(
+        Effect.flip(
+          cloneRepository({
+            isoGitFs: fs,
+            isoGitHttp: clientAskingForToken,
+            dir,
+            url: serverRepo.url,
+            findHttpAuthorization,
+          })
+        )
+      );
+
+      const sentLogins = requestSpy.mock.calls.map(
+        ([request]) => request.headers?.Authorization
+      );
+
+      expect(failure).toBeInstanceOf(RepositoryError);
+      expect(findHttpAuthorization).toHaveBeenCalledWith(serverRepo.url);
+      expect(sentLogins).toEqual([undefined]);
     });
-
-    const clientAskingForToken = createFakeGithubHttpClient({
-      githubReplacementUrl: gitServer.url,
-      acceptedToken: githubToken,
-    });
-
-    const dir = createTempDir({ prefix: 'git-lib-clone-' });
-
-    const requestSpy = vi.spyOn(clientAskingForToken, 'request');
-
-    const failure = await Effect.runPromise(
-      Effect.flip(
-        cloneRepository({
-          isoGitFs: fs,
-          isoGitHttp: clientAskingForToken,
-          dir,
-          url: serverRepo.url,
-          authToken: githubToken,
-        })
-      )
-    );
-
-    const sentLogins = requestSpy.mock.calls.map(
-      ([request]) => request.headers?.Authorization
-    );
-
-    expect(failure).toBeInstanceOf(RepositoryError);
-    expect(sentLogins).toEqual([undefined]);
   });
 });

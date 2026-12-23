@@ -14,12 +14,12 @@ import {
   runGitCommand,
 } from '../../git-testing';
 import { parseBranch } from '../../models';
-import { GITHUB_ORIGIN } from '../auth';
 import { createAndSwitchToBranch } from '../branching';
 import {
-  authToken,
   cloneOf,
   commitParagraph,
+  findBasicHttpAuthorization,
+  findNoHttpAuthorization,
   initRepository,
   it,
 } from '../integration-tests/setup';
@@ -33,6 +33,7 @@ import {
 
 const remoteName = 'origin';
 const remoteUrl = 'https://github.com/alice/paper.git';
+const githubToken = 'ghu_alice';
 const draftsBranch = parseBranch('drafts');
 
 describe('pushToRemote', () => {
@@ -47,7 +48,7 @@ describe('pushToRemote', () => {
     const dir = await cloneOf({
       url: serverRepo.url,
       isoGitHttp: http,
-      authToken,
+      findHttpAuthorization: findNoHttpAuthorization,
     });
     const commitId = await commitParagraph({
       dir,
@@ -60,7 +61,7 @@ describe('pushToRemote', () => {
         isoGitHttp: http,
         dir,
         remote: remoteName,
-        authToken,
+        findHttpAuthorization: findNoHttpAuthorization,
       })
     );
 
@@ -80,7 +81,7 @@ describe('pushToRemote', () => {
     const dir = await cloneOf({
       url: serverRepo.url,
       isoGitHttp: http,
-      authToken,
+      findHttpAuthorization: findNoHttpAuthorization,
     });
     await Effect.runPromise(
       createAndSwitchToBranch({ isoGitFs: fs, dir, branch: draftsBranch })
@@ -96,7 +97,7 @@ describe('pushToRemote', () => {
         isoGitHttp: http,
         dir,
         remote: remoteName,
-        authToken,
+        findHttpAuthorization: findNoHttpAuthorization,
       })
     );
 
@@ -118,7 +119,7 @@ describe('pushToRemote', () => {
     const dir = await cloneOf({
       url: serverRepo.url,
       isoGitHttp: http,
-      authToken,
+      findHttpAuthorization: findNoHttpAuthorization,
     });
     commitToBareRepository({
       repoDir: serverRepo.dir,
@@ -141,7 +142,7 @@ describe('pushToRemote', () => {
           isoGitHttp: http,
           dir,
           remote: remoteName,
-          authToken,
+          findHttpAuthorization: findNoHttpAuthorization,
         })
       )
     );
@@ -165,13 +166,13 @@ describe('pushToRemote', () => {
 
     const fakeGithubClient = createFakeGithubHttpClient({
       githubReplacementUrl: gitServer.url,
-      acceptedToken: authToken,
+      acceptedToken: githubToken,
     });
 
     const dir = await cloneOf({
       url: remoteUrl,
       isoGitHttp: fakeGithubClient,
-      authToken,
+      findHttpAuthorization: findBasicHttpAuthorization(githubToken),
     });
 
     runGitCommand({
@@ -192,7 +193,7 @@ describe('pushToRemote', () => {
         isoGitHttp: fakeGithubClient,
         dir,
         remote: remoteName,
-        authToken,
+        findHttpAuthorization: findBasicHttpAuthorization(githubToken),
       })
     );
 
@@ -205,7 +206,7 @@ describe('pushToRemote', () => {
       ([request]) => new URL(request.url).origin
     );
 
-    expect(new Set(requestedOrigins)).toEqual(new Set([GITHUB_ORIGIN]));
+    expect(new Set(requestedOrigins)).toEqual(new Set(['https://github.com']));
     expect(serverCommitId).toBe(commitId);
   });
 });
@@ -222,7 +223,7 @@ describe('pullFromRemote', () => {
     const dir = await cloneOf({
       url: serverRepo.url,
       isoGitHttp: http,
-      authToken,
+      findHttpAuthorization: findNoHttpAuthorization,
     });
     commitToBareRepository({
       repoDir: serverRepo.dir,
@@ -236,7 +237,7 @@ describe('pullFromRemote', () => {
         isoGitHttp: http,
         dir,
         remote: remoteName,
-        authToken,
+        findHttpAuthorization: findNoHttpAuthorization,
       })
     );
 
@@ -261,7 +262,7 @@ describe('pullFromRemote', () => {
     const dir = await cloneOf({
       url: serverRepo.url,
       isoGitHttp: http,
-      authToken,
+      findHttpAuthorization: findNoHttpAuthorization,
     });
     runGitCommand({ args: ['config', '--unset', 'user.name'], cwd: dir });
     commitToBareRepository({
@@ -276,7 +277,7 @@ describe('pullFromRemote', () => {
         isoGitHttp: http,
         dir,
         remote: remoteName,
-        authToken,
+        findHttpAuthorization: findNoHttpAuthorization,
       })
     );
 
@@ -299,7 +300,7 @@ describe('pullFromRemote', () => {
     const dir = await cloneOf({
       url: serverRepo.url,
       isoGitHttp: http,
-      authToken,
+      findHttpAuthorization: findNoHttpAuthorization,
     });
     const localCommitId = await commitParagraph({
       dir,
@@ -318,7 +319,7 @@ describe('pullFromRemote', () => {
           isoGitHttp: http,
           dir,
           remote: remoteName,
-          authToken,
+          findHttpAuthorization: findNoHttpAuthorization,
         })
       )
     );
@@ -340,7 +341,7 @@ describe('pullFromRemote', () => {
     const dir = await cloneOf({
       url: serverRepo.url,
       isoGitHttp: http,
-      authToken,
+      findHttpAuthorization: findNoHttpAuthorization,
     });
     const localCommitId = getCommitIdForRef({ repoDir: dir, ref: 'HEAD' });
     fs.writeFileSync(
@@ -360,7 +361,7 @@ describe('pullFromRemote', () => {
           isoGitHttp: http,
           dir,
           remote: remoteName,
-          authToken,
+          findHttpAuthorization: findNoHttpAuthorization,
         })
       )
     );
@@ -390,7 +391,7 @@ describe('pullFromRemote', () => {
     const dir = await cloneOf({
       url: serverRepo.url,
       isoGitHttp: http,
-      authToken,
+      findHttpAuthorization: findNoHttpAuthorization,
     });
     fs.writeFileSync(
       path.join(dir, 'notes.md'),
@@ -408,7 +409,7 @@ describe('pullFromRemote', () => {
         isoGitHttp: http,
         dir,
         remote: remoteName,
-        authToken,
+        findHttpAuthorization: findNoHttpAuthorization,
       })
     );
 
@@ -437,7 +438,7 @@ describe('pullFromRemote', () => {
     const dir = await cloneOf({
       url: serverRepo.url,
       isoGitHttp: http,
-      authToken,
+      findHttpAuthorization: findNoHttpAuthorization,
     });
     const localCommitId = await commitParagraph({
       dir,
@@ -450,7 +451,7 @@ describe('pullFromRemote', () => {
         isoGitHttp: http,
         dir,
         remote: remoteName,
-        authToken,
+        findHttpAuthorization: findNoHttpAuthorization,
       })
     );
 
@@ -473,7 +474,7 @@ describe('pullFromRemote', () => {
     const dir = await cloneOf({
       url: serverRepo.url,
       isoGitHttp: http,
-      authToken,
+      findHttpAuthorization: findNoHttpAuthorization,
     });
     await Effect.runPromise(
       createAndSwitchToBranch({ isoGitFs: fs, dir, branch: draftsBranch })
@@ -488,7 +489,7 @@ describe('pullFromRemote', () => {
         isoGitHttp: http,
         dir,
         remote: remoteName,
-        authToken,
+        findHttpAuthorization: findNoHttpAuthorization,
       })
     );
     commitToBareRepository({
@@ -505,7 +506,7 @@ describe('pullFromRemote', () => {
         isoGitHttp: http,
         dir,
         remote: remoteName,
-        authToken,
+        findHttpAuthorization: findNoHttpAuthorization,
       })
     );
 
@@ -528,13 +529,13 @@ describe('pullFromRemote', () => {
 
     const fakeGithubClient = createFakeGithubHttpClient({
       githubReplacementUrl: gitServer.url,
-      acceptedToken: authToken,
+      acceptedToken: githubToken,
     });
 
     const dir = await cloneOf({
       url: remoteUrl,
       isoGitHttp: fakeGithubClient,
-      authToken,
+      findHttpAuthorization: findBasicHttpAuthorization(githubToken),
     });
 
     runGitCommand({
@@ -556,7 +557,7 @@ describe('pullFromRemote', () => {
         isoGitHttp: fakeGithubClient,
         dir,
         remote: remoteName,
-        authToken,
+        findHttpAuthorization: findBasicHttpAuthorization(githubToken),
       })
     );
 
@@ -570,7 +571,7 @@ describe('pullFromRemote', () => {
       ([request]) => new URL(request.url).origin
     );
 
-    expect(new Set(requestedOrigins)).toEqual(new Set([GITHUB_ORIGIN]));
+    expect(new Set(requestedOrigins)).toEqual(new Set(['https://github.com']));
     expect(commitId).toBe(serverCommitId);
   });
 });
@@ -591,7 +592,7 @@ describe('validateAndAddRemote', () => {
         dir,
         name: remoteName,
         url: serverRepo.url,
-        authToken,
+        findHttpAuthorization: findNoHttpAuthorization,
       })
     );
 
@@ -615,7 +616,7 @@ describe('validateAndAddRemote', () => {
           dir,
           name: remoteName,
           url: `${gitServer.url}/alice/missing.git`,
-          authToken,
+          findHttpAuthorization: findNoHttpAuthorization,
         })
       )
     );

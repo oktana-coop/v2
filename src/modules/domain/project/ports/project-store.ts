@@ -46,7 +46,6 @@ type UserInfo = {
 export type CreateProjectArgs = {
   path: string;
   cloneUrl?: string;
-  authToken?: string;
 } & UserInfo;
 
 export type AddAssetToProjectArgs = {
@@ -210,7 +209,6 @@ export type ProjectAddRemoteProjectArgs = {
   projectId: ProjectId;
   remoteName?: string;
   remoteUrl: string;
-  authToken?: string;
 };
 
 export type ProjectListRemoteProjectsArgs = {
@@ -225,13 +223,11 @@ export type ProjectFindRemoteProjectByNameArgs = {
 export type ProjectPushToRemoteProjectArgs = {
   projectId: ProjectId;
   remoteName?: string;
-  authToken?: string;
 };
 
 export type ProjectPullFromRemoteProjectArgs = {
   projectId: ProjectId;
   remoteName?: string;
-  authToken?: string;
 };
 
 export type ProjectGetProjectCommitHistoryArgs = {
