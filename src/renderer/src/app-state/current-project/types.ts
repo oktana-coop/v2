@@ -71,7 +71,6 @@ export type ProjectContextType = {
   mergeConflictInfo: MergeConflictInfo | null;
   remoteProject: RemoteProjectInfo | null;
   addRemoteProject: (url: string) => Promise<void>;
-  remoteBranchInfo: Record<Branch, Commit['id']>;
   pushToRemoteProject: () => Promise<void>;
   pullFromRemoteProject: () => Promise<void>;
   pulledUpstreamChanges: boolean;

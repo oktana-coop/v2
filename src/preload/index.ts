@@ -284,10 +284,6 @@ contextBridge.exposeInMainWorld('projectStoreAPI', {
     ipcRenderer.invoke('project-store:pull-from-remote-project', {
       ...args,
     }),
-  getRemoteBranchInfo: (args) =>
-    ipcRenderer.invoke('project-store:get-remote-branch-info', {
-      ...args,
-    }),
   getProjectCommitHistory: (args) =>
     ipcRenderer.invoke('project-store:get-project-commit-history', {
       ...args,

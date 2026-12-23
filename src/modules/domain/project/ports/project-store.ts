@@ -245,14 +245,6 @@ export type ProjectGetChangedDocumentsAtChangeArgs = {
   changeId: ChangeId;
 };
 
-export type ProjectGetRemoteBranchInfoArgs = {
-  projectId: ProjectId;
-  remoteName?: string;
-  authToken?: string;
-};
-
-export type ProjectGetRemoteBranchInfoResult = Record<Branch, Commit['id']>;
-
 export type CreateDocumentArgs = {
   projectId: ProjectId;
   parentDirectoryPath?: ProjectRelPath;
@@ -576,13 +568,6 @@ export type ProjectStore = {
   ) => Effect.Effect<
     ChangedDocument[],
     ValidationError | RepositoryError,
-    never
-  >;
-  getRemoteBranchInfo: (
-    args: ProjectGetRemoteBranchInfoArgs
-  ) => Effect.Effect<
-    ProjectGetRemoteBranchInfoResult,
-    ValidationError | RepositoryError | NotFoundError,
     never
   >;
   createDocument: (

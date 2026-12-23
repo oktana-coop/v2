@@ -1,22 +1,13 @@
 import * as Effect from 'effect/Effect';
 import { pipe } from 'effect/Function';
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext } from 'react';
 
-import {
-  DEFAULT_REMOTE_PROJECT_NAME,
-  type ProjectId,
-  type ProjectStore,
-  type RemoteProjectInfo,
-} from '../../../../modules/domain/project';
+import { DEFAULT_REMOTE_PROJECT_NAME } from '../../../../modules/domain/project';
 import {
   createErrorNotification,
   createSuccessNotification,
   NotificationsContext,
 } from '../../../../modules/infrastructure/notifications/browser';
-import {
-  type Branch,
-  type Commit,
-} from '../../../../modules/infrastructure/version-control';
 import { type ProjectContextType, type ProjectStateSetters } from './types';
 
 type RemoteDeps = Pick<
@@ -27,7 +18,6 @@ type RemoteDeps = Pick<
 
 type RemoteOps = Pick<
   ProjectContextType,
-  | 'remoteBranchInfo'
   | 'addRemoteProject'
   | 'pushToRemoteProject'
   | 'pullFromRemoteProject'
@@ -42,39 +32,6 @@ export const useRemoteOps = ({
   setPulledUpstreamChanges,
 }: RemoteDeps): RemoteOps => {
   const { dispatchNotification } = useContext(NotificationsContext);
-
-  const [remoteBranchInfo, setRemoteBranchInfo] = useState<
-    Record<Branch, Commit['id']>
-  >({});
-
-  useEffect(() => {
-    const fetchRemoteBranchInfo = async ({
-      projectStore,
-      projectId,
-      remoteProject,
-    }: {
-      projectStore: ProjectStore;
-      projectId: ProjectId;
-      remoteProject: RemoteProjectInfo;
-    }) => {
-      const branchInfo = await Effect.runPromise(
-        projectStore.getRemoteBranchInfo({
-          projectId,
-          remoteName: remoteProject.name,
-        })
-      );
-
-      setRemoteBranchInfo(branchInfo);
-    };
-
-    if (projectStore && projectId && remoteProject) {
-      fetchRemoteBranchInfo({
-        projectStore,
-        projectId,
-        remoteProject,
-      });
-    }
-  }, [projectStore, projectId, remoteProject]);
 
   const handleAddRemoteProject = useCallback(
     async (url: string) => {
@@ -182,7 +139,6 @@ export const useRemoteOps = ({
   }, [projectStore, projectId, remoteProject, dispatchNotification]);
 
   return {
-    remoteBranchInfo,
     addRemoteProject: handleAddRemoteProject,
     pushToRemoteProject: handlePushToRemoteProject,
     pullFromRemoteProject: handlePullFromRemoteProject,

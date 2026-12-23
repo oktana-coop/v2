@@ -40,7 +40,6 @@ import {
   type ProjectGetCurrentBranchArgs,
   type ProjectGetMergeConflictInfoArgs,
   type ProjectGetProjectCommitHistoryArgs,
-  type ProjectGetRemoteBranchInfoArgs,
   type ProjectId,
   type ProjectListBranchesArgs,
   type ProjectListRemoteProjectsArgs,
@@ -609,27 +608,6 @@ const registerProjectStoreEvents = ({
               getValidGithubAccessToken({ encryptedStore })(),
               Effect.flatMap((userToken) =>
                 projectStore.pullFromRemoteProject({
-                  ...args,
-                  authToken: userToken,
-                })
-              )
-            )
-          )
-        )
-      )
-  );
-
-  ipcMain.handle(
-    'project-store:get-remote-branch-info',
-    async (_, args: ProjectGetRemoteBranchInfoArgs) =>
-      runPromiseSerializingErrorsForIPC(
-        pipe(
-          getProjectStore(args.projectId),
-          Effect.flatMap((projectStore) =>
-            pipe(
-              getValidGithubAccessToken({ encryptedStore })(),
-              Effect.flatMap((userToken) =>
-                projectStore.getRemoteBranchInfo({
                   ...args,
                   authToken: userToken,
                 })

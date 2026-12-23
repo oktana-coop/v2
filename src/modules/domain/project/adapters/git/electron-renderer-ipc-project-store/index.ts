@@ -458,18 +458,6 @@ export const createAdapter = (): ProjectStore => ({
       >,
       RepositoryError
     )(window.projectStoreAPI.pullFromRemoteProject(...args)),
-  getRemoteBranchInfo: (
-    ...args: Parameters<ProjectStore['getRemoteBranchInfo']>
-  ) =>
-    effectifyIPCPromise(
-      {
-        [VersionedProjectValidationErrorTag]: ValidationError,
-        [VersionedProjectRepositoryErrorTag]: RepositoryError,
-      } as ErrorRegistry<
-        EffectErrorType<ReturnType<ProjectStore['getRemoteBranchInfo']>>
-      >,
-      RepositoryError
-    )(window.projectStoreAPI.getRemoteBranchInfo(...args)),
   getProjectCommitHistory: (
     ...args: Parameters<ProjectStore['getProjectCommitHistory']>
   ) =>
