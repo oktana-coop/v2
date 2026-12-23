@@ -128,14 +128,13 @@ export const pullFromRemote = ({
 }: PullFromRemoteArgs): Effect.Effect<void, RepositoryError, never> =>
   Effect.tryPromise({
     try: () =>
-      git.pull({
+      git.fastForward({
         fs: isoGitFs,
         http: isoGitHttp,
         dir,
         remote,
         corsProxy: NO_CORS_PROXY,
         onAuth: authCallback(authToken),
-        fastForwardOnly: true,
       }),
     catch: mapErrorTo(RepositoryError, 'Error in pulling from remote git repo'),
   });

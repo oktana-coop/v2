@@ -250,6 +250,44 @@ describe('pullFromRemote', () => {
     expect(paperContent).toBe('# Paper\n\nWe thank the reviewers.\n');
   });
 
+  it("pulls a commit made on the remote when the clone's config has no author name", async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+    const dir = await cloneOf({
+      url: serverRepo.url,
+      isoGitHttp: http,
+      authToken,
+    });
+    runGitCommand({ args: ['config', '--unset', 'user.name'], cwd: dir });
+    commitToBareRepository({
+      repoDir: serverRepo.dir,
+      files: { 'paper.md': '# Paper\n\nWe thank the reviewers.\n' },
+      message: 'Add acknowledgments',
+    });
+
+    await Effect.runPromise(
+      pullFromRemote({
+        isoGitFs: fs,
+        isoGitHttp: http,
+        dir,
+        remote: remoteName,
+        authToken,
+      })
+    );
+
+    const commitId = getCommitIdForRef({ repoDir: dir, ref: 'HEAD' });
+    const serverCommitId = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: 'main',
+    });
+    expect(commitId).toBe(serverCommitId);
+  });
+
   it('fails and leaves the local branch as it was when it has diverged from the remote one', async ({
     gitServer,
   }) => {

@@ -46,7 +46,6 @@ export const cloneOf = async ({
   await Effect.runPromise(
     cloneRepository({ isoGitFs: fs, isoGitHttp, dir, url, authToken })
   );
-  // Pulling needs an author in the clone's config.
   await Effect.runPromise(
     setUserInfo({
       isoGitFs: fs,

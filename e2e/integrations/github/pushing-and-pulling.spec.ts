@@ -8,10 +8,7 @@ import {
 } from '../../../src/modules/infrastructure/version-control/git-testing';
 import { expect, test } from '../../shared/fixtures';
 import {
-  clickSettingsTab,
   commitChanges,
-  navigateToEdit,
-  navigateToSettings,
   openRichTextDocumentExpectingContent,
   pullFromRemoteBranch,
   pushToRemoteBranch,
@@ -60,19 +57,6 @@ const openPaper = ({ window }: { window: Page }) =>
     relativePath: 'paper.md',
     content: 'We study how people write together.',
   });
-
-const setAuthorName = async ({
-  window,
-  name,
-}: {
-  window: Page;
-  name: string;
-}) => {
-  await navigateToSettings({ window });
-  await clickSettingsTab({ window, tabName: 'General' });
-  await window.getByRole('textbox', { name: 'Name' }).fill(name);
-  await navigateToEdit({ window });
-};
 
 test.describe('pushing to GitHub', () => {
   test('a local commit reaches GitHub', async ({
@@ -124,10 +108,6 @@ test.describe('pulling from GitHub', () => {
       gitServer,
       localProjectDir,
     });
-
-    // TODO: Pulling fails without an author name in the settings; drop this
-    // step once it works without one.
-    await setAuthorName({ window, name: 'Alice' });
 
     await openPaper({ window });
 
