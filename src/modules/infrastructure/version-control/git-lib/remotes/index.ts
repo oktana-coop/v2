@@ -4,7 +4,19 @@ import git from 'isomorphic-git';
 
 import { mapErrorTo } from '../../../../../utils/errors';
 import { type FindHttpAuthorization } from '../../../../auth';
-import { NotFoundError, RepositoryError } from '../../errors';
+import {
+  NotFoundError,
+  RepositoryError,
+  UnsupportedRemoteProtocolError,
+  VersionControlNotFoundErrorTag,
+  VersionControlValidationErrorTag,
+} from '../../errors';
+import {
+  getRemoteProtocol,
+  parseSshUrlEffect,
+  remoteProtocols,
+} from '../../models';
+import { findSyncProviderHttpsUrl } from '../../sync-providers';
 import { authCallback, NO_CORS_PROXY } from '../auth';
 import { IsoGitDeps } from '../types';
 
@@ -84,8 +96,102 @@ export const validateAndAddRemote = ({
     )
   );
 
+type FindRemoteUrlArgs = Omit<IsoGitDeps, 'isoGitHttp'> & {
+  remoteName: string;
+};
+
+const findPullUrl = ({
+  isoGitFs,
+  dir,
+  remoteName,
+}: FindRemoteUrlArgs): Effect.Effect<string, RepositoryError, never> =>
+  pipe(
+    findRemoteByName({ isoGitFs, dir, name: remoteName }),
+    Effect.map(({ url }) => url),
+    Effect.catchTag(VersionControlNotFoundErrorTag, (err) =>
+      Effect.fail(new RepositoryError(err.message))
+    )
+  );
+
+const findPushUrl = ({
+  isoGitFs,
+  dir,
+  remoteName,
+}: FindRemoteUrlArgs): Effect.Effect<string, RepositoryError, never> =>
+  pipe(
+    Effect.tryPromise({
+      try: () =>
+        git.getConfig({
+          fs: isoGitFs,
+          dir,
+          // Git lets a remote have a separate URL for pushing.
+          path: `remote.${remoteName}.pushurl`,
+        }),
+      catch: mapErrorTo(
+        RepositoryError,
+        'Error in getting the push URL of the git remote'
+      ),
+    }),
+    Effect.flatMap((pushUrl) =>
+      pushUrl
+        ? Effect.succeed(String(pushUrl))
+        : // Fall back to the pull URL when the push one is not defined.
+          findPullUrl({ isoGitFs, dir, remoteName })
+    )
+  );
+
+const convertSshToHttpsUrl = (
+  sshUrl: string
+): Effect.Effect<
+  string,
+  RepositoryError | UnsupportedRemoteProtocolError,
+  never
+> =>
+  pipe(
+    parseSshUrlEffect(sshUrl),
+    Effect.flatMap(findSyncProviderHttpsUrl),
+    Effect.catchTags({
+      [VersionControlValidationErrorTag]: (err) =>
+        Effect.fail(new RepositoryError(err.message)),
+      [VersionControlNotFoundErrorTag]: () =>
+        Effect.fail(
+          new UnsupportedRemoteProtocolError(
+            'No sync provider supports the SSH remote',
+            { protocol: remoteProtocols.SSH }
+          )
+        ),
+    })
+  );
+
+const toIsoGitUrl = (
+  remoteUrl: string
+): Effect.Effect<
+  string,
+  RepositoryError | UnsupportedRemoteProtocolError,
+  never
+> => {
+  const protocol = getRemoteProtocol(remoteUrl);
+
+  switch (protocol) {
+    case remoteProtocols.HTTP:
+    case remoteProtocols.HTTPS:
+      return Effect.succeed(remoteUrl);
+    case remoteProtocols.SSH:
+      // isomorphic-git has no SSH support.
+      return convertSshToHttpsUrl(remoteUrl);
+    case remoteProtocols.FILE:
+    case remoteProtocols.OTHER:
+      return Effect.fail(
+        new UnsupportedRemoteProtocolError(
+          'The protocol of the remote is not supported',
+          { protocol }
+        )
+      );
+  }
+};
+
 export type PushToRemoteArgs = IsoGitDeps & {
-  remote: string;
+  remoteName: string;
   findHttpAuthorization: FindHttpAuthorization;
 };
 
@@ -93,24 +199,38 @@ export const pushToRemote = ({
   isoGitFs,
   isoGitHttp,
   dir,
-  remote,
+  remoteName,
   findHttpAuthorization,
-}: PushToRemoteArgs): Effect.Effect<void, RepositoryError, never> =>
-  Effect.tryPromise({
-    try: () =>
-      git.push({
-        fs: isoGitFs,
-        http: isoGitHttp,
-        dir,
-        remote,
-        corsProxy: NO_CORS_PROXY,
-        onAuth: authCallback(findHttpAuthorization),
-      }),
-    catch: mapErrorTo(RepositoryError, 'Error in pushing to remote git repo'),
-  });
+}: PushToRemoteArgs): Effect.Effect<
+  void,
+  RepositoryError | UnsupportedRemoteProtocolError,
+  never
+> =>
+  pipe(
+    findPushUrl({ isoGitFs, dir, remoteName }),
+    Effect.flatMap(toIsoGitUrl),
+    Effect.flatMap((url) =>
+      Effect.tryPromise({
+        try: () =>
+          git.push({
+            fs: isoGitFs,
+            http: isoGitHttp,
+            dir,
+            remote: remoteName,
+            url,
+            corsProxy: NO_CORS_PROXY,
+            onAuth: authCallback(findHttpAuthorization),
+          }),
+        catch: mapErrorTo(
+          RepositoryError,
+          'Error in pushing to remote git repo'
+        ),
+      })
+    )
+  );
 
 export type PullFromRemoteArgs = IsoGitDeps & {
-  remote: string;
+  remoteName: string;
   findHttpAuthorization: FindHttpAuthorization;
 };
 
@@ -118,21 +238,35 @@ export const pullFromRemote = ({
   isoGitFs,
   isoGitHttp,
   dir,
-  remote,
+  remoteName,
   findHttpAuthorization,
-}: PullFromRemoteArgs): Effect.Effect<void, RepositoryError, never> =>
-  Effect.tryPromise({
-    try: () =>
-      git.fastForward({
-        fs: isoGitFs,
-        http: isoGitHttp,
-        dir,
-        remote,
-        corsProxy: NO_CORS_PROXY,
-        onAuth: authCallback(findHttpAuthorization),
-      }),
-    catch: mapErrorTo(RepositoryError, 'Error in pulling from remote git repo'),
-  });
+}: PullFromRemoteArgs): Effect.Effect<
+  void,
+  RepositoryError | UnsupportedRemoteProtocolError,
+  never
+> =>
+  pipe(
+    findPullUrl({ isoGitFs, dir, remoteName }),
+    Effect.flatMap(toIsoGitUrl),
+    Effect.flatMap((url) =>
+      Effect.tryPromise({
+        try: () =>
+          git.fastForward({
+            fs: isoGitFs,
+            http: isoGitHttp,
+            dir,
+            remote: remoteName,
+            url,
+            corsProxy: NO_CORS_PROXY,
+            onAuth: authCallback(findHttpAuthorization),
+          }),
+        catch: mapErrorTo(
+          RepositoryError,
+          'Error in pulling from remote git repo'
+        ),
+      })
+    )
+  );
 
 type ListRemotesArgs = Omit<IsoGitDeps, 'isoGitHttp'>;
 

@@ -5,7 +5,11 @@ import path from 'node:path';
 import * as Effect from 'effect/Effect';
 import http from 'isomorphic-git/http/node';
 
-import { NotFoundError, RepositoryError } from '../../errors';
+import {
+  NotFoundError,
+  RepositoryError,
+  UnsupportedRemoteProtocolError,
+} from '../../errors';
 import {
   commitToBareRepository,
   createFakeGithubHttpClient,
@@ -13,7 +17,7 @@ import {
   getCommitIdForRef,
   runGitCommand,
 } from '../../git-testing';
-import { parseBranch } from '../../models';
+import { parseBranch, remoteProtocols } from '../../models';
 import { createAndSwitchToBranch } from '../branching';
 import {
   cloneOf,
@@ -60,7 +64,7 @@ describe('pushToRemote', () => {
         isoGitFs: fs,
         isoGitHttp: http,
         dir,
-        remote: remoteName,
+        remoteName,
         findHttpAuthorization: findNoHttpAuthorization,
       })
     );
@@ -96,7 +100,7 @@ describe('pushToRemote', () => {
         isoGitFs: fs,
         isoGitHttp: http,
         dir,
-        remote: remoteName,
+        remoteName,
         findHttpAuthorization: findNoHttpAuthorization,
       })
     );
@@ -141,7 +145,7 @@ describe('pushToRemote', () => {
           isoGitFs: fs,
           isoGitHttp: http,
           dir,
-          remote: remoteName,
+          remoteName,
           findHttpAuthorization: findNoHttpAuthorization,
         })
       )
@@ -192,7 +196,7 @@ describe('pushToRemote', () => {
         isoGitFs: fs,
         isoGitHttp: fakeGithubClient,
         dir,
-        remote: remoteName,
+        remoteName,
         findHttpAuthorization: findBasicHttpAuthorization(githubToken),
       })
     );
@@ -209,6 +213,192 @@ describe('pushToRemote', () => {
     expect(new Set(requestedOrigins)).toEqual(new Set(['https://github.com']));
     expect(serverCommitId).toBe(commitId);
   });
+
+  it("pushes over HTTPS to a GitHub SSH remote without changing the remote's URL", async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+
+    const fakeGithubClient = createFakeGithubHttpClient({
+      githubReplacementUrl: gitServer.url,
+      acceptedToken: githubToken,
+    });
+
+    const dir = await cloneOf({
+      url: remoteUrl,
+      isoGitHttp: fakeGithubClient,
+      findHttpAuthorization: findBasicHttpAuthorization(githubToken),
+    });
+
+    runGitCommand({
+      args: ['remote', 'set-url', remoteName, 'git@github.com:alice/paper.git'],
+      cwd: dir,
+    });
+
+    const commitId = await commitParagraph({
+      dir,
+      paragraph: 'We study how people write together.',
+    });
+
+    await Effect.runPromise(
+      pushToRemote({
+        isoGitFs: fs,
+        isoGitHttp: fakeGithubClient,
+        dir,
+        remoteName,
+        findHttpAuthorization: findBasicHttpAuthorization(githubToken),
+      })
+    );
+
+    const serverCommitId = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: 'main',
+    });
+    const remoteBranchCommitId = getCommitIdForRef({
+      repoDir: dir,
+      ref: 'origin/main',
+    });
+    const url = runGitCommand({
+      args: ['remote', 'get-url', remoteName],
+      cwd: dir,
+    });
+    expect(serverCommitId).toBe(commitId);
+    expect(remoteBranchCommitId).toBe(commitId);
+    expect(url).toBe('git@github.com:alice/paper.git');
+  });
+
+  it("pushes to the remote's push URL when it has one", async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+    const serverFork = createRepositoryOnServer({
+      server: gitServer,
+      name: 'bob/paper',
+      files: { 'notes.md': '# Notes\n' },
+    });
+
+    const fakeGithubClient = createFakeGithubHttpClient({
+      githubReplacementUrl: gitServer.url,
+      acceptedToken: githubToken,
+    });
+
+    const dir = await cloneOf({
+      url: remoteUrl,
+      isoGitHttp: fakeGithubClient,
+      findHttpAuthorization: findBasicHttpAuthorization(githubToken),
+    });
+
+    runGitCommand({
+      args: [
+        'remote',
+        'set-url',
+        '--push',
+        remoteName,
+        'git@github.com:bob/paper.git',
+      ],
+      cwd: dir,
+    });
+
+    await Effect.runPromise(
+      createAndSwitchToBranch({ isoGitFs: fs, dir, branch: draftsBranch })
+    );
+    const commitId = await commitParagraph({
+      dir,
+      paragraph: 'We study how people write together.',
+    });
+
+    await Effect.runPromise(
+      pushToRemote({
+        isoGitFs: fs,
+        isoGitHttp: fakeGithubClient,
+        dir,
+        remoteName,
+        findHttpAuthorization: findBasicHttpAuthorization(githubToken),
+      })
+    );
+
+    const forkCommitId = getCommitIdForRef({
+      repoDir: serverFork.dir,
+      ref: draftsBranch,
+    });
+    const serverBranches = runGitCommand({
+      args: ['branch', '--format=%(refname:short)'],
+      cwd: serverRepo.dir,
+    });
+    expect(forkCommitId).toBe(commitId);
+    expect(serverBranches).toBe('main');
+  });
+
+  it.each([
+    [remoteProtocols.SSH, 'git@git.example.com:alice/paper.git'],
+    [remoteProtocols.OTHER, 'git://git.example.com/alice/paper.git'],
+    [remoteProtocols.FILE, '../paper.git'],
+  ])(
+    'fails with an unsupported remote protocol error for %s remotes such as %s',
+    async (protocol, url) => {
+      const dir = initRepository();
+      runGitCommand({
+        args: ['remote', 'add', remoteName, url],
+        cwd: dir,
+      });
+      await commitParagraph({
+        dir,
+        paragraph: 'We study how people write together.',
+      });
+
+      const failure = await Effect.runPromise(
+        Effect.flip(
+          pushToRemote({
+            isoGitFs: fs,
+            isoGitHttp: http,
+            dir,
+            remoteName,
+            findHttpAuthorization: findNoHttpAuthorization,
+          })
+        )
+      );
+
+      expect(failure).toBeInstanceOf(UnsupportedRemoteProtocolError);
+      expect(failure).toMatchObject({ data: { protocol } });
+    }
+  );
+
+  it.each(['ssh:///alice/paper.git', 'git@github.com:alice'])(
+    'fails with a repository error for the malformed SSH URL %s',
+    async (url) => {
+      const dir = initRepository();
+      runGitCommand({
+        args: ['remote', 'add', remoteName, url],
+        cwd: dir,
+      });
+      await commitParagraph({
+        dir,
+        paragraph: 'We study how people write together.',
+      });
+
+      const failure = await Effect.runPromise(
+        Effect.flip(
+          pushToRemote({
+            isoGitFs: fs,
+            isoGitHttp: http,
+            dir,
+            remoteName,
+            findHttpAuthorization: findNoHttpAuthorization,
+          })
+        )
+      );
+
+      expect(failure).toBeInstanceOf(RepositoryError);
+    }
+  );
 });
 
 describe('pullFromRemote', () => {
@@ -236,7 +426,7 @@ describe('pullFromRemote', () => {
         isoGitFs: fs,
         isoGitHttp: http,
         dir,
-        remote: remoteName,
+        remoteName,
         findHttpAuthorization: findNoHttpAuthorization,
       })
     );
@@ -276,7 +466,7 @@ describe('pullFromRemote', () => {
         isoGitFs: fs,
         isoGitHttp: http,
         dir,
-        remote: remoteName,
+        remoteName,
         findHttpAuthorization: findNoHttpAuthorization,
       })
     );
@@ -318,7 +508,7 @@ describe('pullFromRemote', () => {
           isoGitFs: fs,
           isoGitHttp: http,
           dir,
-          remote: remoteName,
+          remoteName,
           findHttpAuthorization: findNoHttpAuthorization,
         })
       )
@@ -360,7 +550,7 @@ describe('pullFromRemote', () => {
           isoGitFs: fs,
           isoGitHttp: http,
           dir,
-          remote: remoteName,
+          remoteName,
           findHttpAuthorization: findNoHttpAuthorization,
         })
       )
@@ -408,7 +598,7 @@ describe('pullFromRemote', () => {
         isoGitFs: fs,
         isoGitHttp: http,
         dir,
-        remote: remoteName,
+        remoteName,
         findHttpAuthorization: findNoHttpAuthorization,
       })
     );
@@ -450,7 +640,7 @@ describe('pullFromRemote', () => {
         isoGitFs: fs,
         isoGitHttp: http,
         dir,
-        remote: remoteName,
+        remoteName,
         findHttpAuthorization: findNoHttpAuthorization,
       })
     );
@@ -488,7 +678,7 @@ describe('pullFromRemote', () => {
         isoGitFs: fs,
         isoGitHttp: http,
         dir,
-        remote: remoteName,
+        remoteName,
         findHttpAuthorization: findNoHttpAuthorization,
       })
     );
@@ -505,7 +695,7 @@ describe('pullFromRemote', () => {
         isoGitFs: fs,
         isoGitHttp: http,
         dir,
-        remote: remoteName,
+        remoteName,
         findHttpAuthorization: findNoHttpAuthorization,
       })
     );
@@ -556,7 +746,7 @@ describe('pullFromRemote', () => {
         isoGitFs: fs,
         isoGitHttp: fakeGithubClient,
         dir,
-        remote: remoteName,
+        remoteName,
         findHttpAuthorization: findBasicHttpAuthorization(githubToken),
       })
     );
@@ -574,6 +764,90 @@ describe('pullFromRemote', () => {
     expect(new Set(requestedOrigins)).toEqual(new Set(['https://github.com']));
     expect(commitId).toBe(serverCommitId);
   });
+
+  it("pulls over HTTPS from a GitHub SSH remote without changing the remote's URL", async ({
+    gitServer,
+  }) => {
+    const serverRepo = createRepositoryOnServer({
+      server: gitServer,
+      name: 'alice/paper',
+      files: { 'paper.md': '# Paper\n' },
+    });
+
+    const fakeGithubClient = createFakeGithubHttpClient({
+      githubReplacementUrl: gitServer.url,
+      acceptedToken: githubToken,
+    });
+
+    const dir = await cloneOf({
+      url: remoteUrl,
+      isoGitHttp: fakeGithubClient,
+      findHttpAuthorization: findBasicHttpAuthorization(githubToken),
+    });
+
+    runGitCommand({
+      args: ['remote', 'set-url', remoteName, 'git@github.com:alice/paper.git'],
+      cwd: dir,
+    });
+
+    commitToBareRepository({
+      repoDir: serverRepo.dir,
+      files: { 'paper.md': '# Paper\n\nWe thank the reviewers.\n' },
+      message: 'Add acknowledgments',
+    });
+
+    await Effect.runPromise(
+      pullFromRemote({
+        isoGitFs: fs,
+        isoGitHttp: fakeGithubClient,
+        dir,
+        remoteName,
+        findHttpAuthorization: findBasicHttpAuthorization(githubToken),
+      })
+    );
+
+    const commitId = getCommitIdForRef({ repoDir: dir, ref: 'HEAD' });
+    const serverCommitId = getCommitIdForRef({
+      repoDir: serverRepo.dir,
+      ref: 'main',
+    });
+    const url = runGitCommand({
+      args: ['remote', 'get-url', remoteName],
+      cwd: dir,
+    });
+    expect(commitId).toBe(serverCommitId);
+    expect(url).toBe('git@github.com:alice/paper.git');
+  });
+
+  it.each([
+    [remoteProtocols.SSH, 'git@git.example.com:alice/paper.git'],
+    [remoteProtocols.OTHER, 'git://git.example.com/alice/paper.git'],
+    [remoteProtocols.FILE, '../paper.git'],
+  ])(
+    'fails with an unsupported remote protocol error for %s remotes such as %s',
+    async (protocol, url) => {
+      const dir = initRepository();
+      runGitCommand({
+        args: ['remote', 'add', remoteName, url],
+        cwd: dir,
+      });
+
+      const failure = await Effect.runPromise(
+        Effect.flip(
+          pullFromRemote({
+            isoGitFs: fs,
+            isoGitHttp: http,
+            dir,
+            remoteName,
+            findHttpAuthorization: findNoHttpAuthorization,
+          })
+        )
+      );
+
+      expect(failure).toBeInstanceOf(UnsupportedRemoteProtocolError);
+      expect(failure).toMatchObject({ data: { protocol } });
+    }
+  );
 });
 
 describe('validateAndAddRemote', () => {

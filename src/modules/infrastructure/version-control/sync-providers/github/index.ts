@@ -6,6 +6,8 @@ import { mapErrorTo } from '../../../../../utils/errors';
 import { SyncProviderError } from '../../errors';
 import { type Branch } from '../../models';
 
+export * from './github-repository-id';
+
 type GetRepositoriesResponse = Endpoints['GET /user/repos']['response']['data'];
 
 export type GithubRepositoryInfo = {

@@ -1,20 +1,31 @@
+import * as Effect from 'effect/Effect';
+import { pipe } from 'effect/Function';
 import { useContext, useState } from 'react';
 
 import {
   AuthContext,
   GITHUB_COLOR,
 } from '../../../../../../../modules/auth/browser';
-import { type GithubRepositoryInfo } from '../../../../../../../modules/infrastructure/version-control';
+import {
+  getGithubFullName,
+  type GithubRepositoryInfo,
+  parseGithubUrlEffect,
+  removeCredentialsFromRemoteUrl,
+} from '../../../../../../../modules/infrastructure/version-control';
 import { ProjectContext } from '../../../../../app-state';
 import { Button } from '../../../../../components/actions/Button';
 import { GithubIcon } from '../../../../../components/icons';
 import { SelectRepository } from '../../../../shared/sync-providers/github/SelectRepository';
 import { GithubVerificationInfoDialog } from '../../../../shared/sync-providers/github/VerificationInfoDialog';
 
-const getFullNameFromUrl = (url: string) => {
-  const match = url.match(/github\.com[:/](.+\/.+?)(?:\.git)?$/);
-  return match ? match[1] : null;
-};
+const getRepositoryLabel = (url: string): string =>
+  Effect.runSync(
+    pipe(
+      parseGithubUrlEffect(url),
+      Effect.map(getGithubFullName),
+      Effect.orElseSucceed(() => removeCredentialsFromRemoteUrl(url))
+    )
+  );
 
 export const GithubProjectSettings = () => {
   const [selectedRepository, setSelectedRepository] =
@@ -57,9 +68,7 @@ export const GithubProjectSettings = () => {
               {remoteProject ? (
                 <span>
                   Connected to{' '}
-                  <strong>
-                    {getFullNameFromUrl(remoteProject.url) ?? remoteProject.url}
-                  </strong>
+                  <strong>{getRepositoryLabel(remoteProject.url)}</strong>
                 </span>
               ) : (
                 <SelectRepository onSelect={handleSelectRepository} />

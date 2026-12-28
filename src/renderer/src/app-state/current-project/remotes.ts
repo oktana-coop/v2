@@ -8,7 +8,23 @@ import {
   createSuccessNotification,
   NotificationsContext,
 } from '../../../../modules/infrastructure/notifications/browser';
+import {
+  type RemoteProtocol,
+  remoteProtocols,
+  VersionControlUnsupportedRemoteProtocolErrorTag,
+} from '../../../../modules/infrastructure/version-control';
 import { type ProjectContextType, type ProjectStateSetters } from './types';
+
+const getUnsupportedProtocolMessage = (protocol: RemoteProtocol): string => {
+  switch (protocol) {
+    case remoteProtocols.SSH:
+      return 'SSH remotes are only supported for github.com.';
+    case remoteProtocols.FILE:
+      return 'Remotes in a local folder are not supported.';
+    default:
+      return "The remote's protocol is not supported.";
+  }
+};
 
 type RemoteDeps = Pick<
   ProjectContextType,
@@ -87,17 +103,34 @@ export const useRemoteOps = ({
     }
 
     try {
-      await Effect.runPromise(
-        projectStore.pushToRemoteProject({
-          projectId,
-          remoteName: remoteProject.name,
-        })
+      const notification = await Effect.runPromise(
+        pipe(
+          projectStore.pushToRemoteProject({
+            projectId,
+            remoteName: remoteProject.name,
+          }),
+          Effect.map(() =>
+            createSuccessNotification({
+              title: 'Push Successful',
+              message: `Changes have been successfully pushed to the remote project.`,
+            })
+          ),
+          Effect.catchTag(
+            VersionControlUnsupportedRemoteProtocolErrorTag,
+            (err) => {
+              console.error(err);
+
+              return Effect.succeed(
+                createErrorNotification({
+                  title: 'Push Error',
+                  message: getUnsupportedProtocolMessage(err.data.protocol),
+                })
+              );
+            }
+          )
+        )
       );
 
-      const notification = createSuccessNotification({
-        title: 'Push Successful',
-        message: `Changes have been successfully pushed to the remote project.`,
-      });
       dispatchNotification(notification);
     } catch (err) {
       console.error(err);
@@ -118,12 +151,33 @@ export const useRemoteOps = ({
     }
 
     try {
-      await Effect.runPromise(
-        projectStore.pullFromRemoteProject({
-          projectId,
-          remoteName: remoteProject.name,
-        })
+      const errorNotification = await Effect.runPromise(
+        pipe(
+          projectStore.pullFromRemoteProject({
+            projectId,
+            remoteName: remoteProject.name,
+          }),
+          Effect.map(() => null),
+          Effect.catchTag(
+            VersionControlUnsupportedRemoteProtocolErrorTag,
+            (err) => {
+              console.error(err);
+
+              return Effect.succeed(
+                createErrorNotification({
+                  title: 'Pull Error',
+                  message: getUnsupportedProtocolMessage(err.data.protocol),
+                })
+              );
+            }
+          )
+        )
       );
+
+      if (errorNotification) {
+        dispatchNotification(errorNotification);
+        return;
+      }
 
       setPulledUpstreamChanges(true);
     } catch (err) {

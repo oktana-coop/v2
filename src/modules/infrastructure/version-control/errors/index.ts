@@ -1,6 +1,6 @@
 import * as Cause from 'effect/Cause';
 
-import { MergeConflictInfo } from '../models';
+import { MergeConflictInfo, type RemoteProtocol } from '../models';
 
 export const VersionControlRepositoryErrorTag = 'VersionControlRepositoryError';
 export class RepositoryError extends Cause.YieldableError {
@@ -59,6 +59,18 @@ export class BranchSwitchConflictError extends Cause.YieldableError {
   readonly data;
 
   constructor(message: string, data: { filepaths: string[] }) {
+    super(message);
+    this.data = data;
+  }
+}
+
+export const VersionControlUnsupportedRemoteProtocolErrorTag =
+  'VersionControlUnsupportedRemoteProtocolError';
+export class UnsupportedRemoteProtocolError extends Cause.YieldableError {
+  readonly _tag = VersionControlUnsupportedRemoteProtocolErrorTag;
+  readonly data;
+
+  constructor(message: string, data: { protocol: RemoteProtocol }) {
     super(message);
     this.data = data;
   }

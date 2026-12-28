@@ -19,6 +19,7 @@ import {
   MergeConflictError,
   type MergeConflictInfo,
   MigrationError,
+  UnsupportedRemoteProtocolError,
 } from '../../../../modules/infrastructure/version-control';
 import { type Email, type Username } from '../../../auth';
 import {
@@ -548,10 +549,18 @@ export type ProjectStore = {
   >;
   pushToRemoteProject: (
     args: ProjectPushToRemoteProjectArgs
-  ) => Effect.Effect<void, ValidationError | RepositoryError, never>;
+  ) => Effect.Effect<
+    void,
+    ValidationError | RepositoryError | UnsupportedRemoteProtocolError,
+    never
+  >;
   pullFromRemoteProject: (
     args: ProjectPullFromRemoteProjectArgs
-  ) => Effect.Effect<void, ValidationError | RepositoryError, never>;
+  ) => Effect.Effect<
+    void,
+    ValidationError | RepositoryError | UnsupportedRemoteProtocolError,
+    never
+  >;
   getProjectCommitHistory: (
     args: ProjectGetProjectCommitHistoryArgs
   ) => Effect.Effect<

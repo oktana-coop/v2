@@ -8,6 +8,7 @@ import * as Schedule from 'effect/Schedule';
 
 import { buildConfig } from '../../../../modules/config';
 import { mapErrorTo } from '../../../../utils/errors';
+import { GITHUB_ORIGIN } from '../../constants/github';
 import {
   DataIntegrityError,
   NotFoundError,
@@ -23,7 +24,6 @@ import { EncryptedStore } from '../../ports/encrypted-store';
 
 type UserResponse = Endpoints['GET /user']['response']['data'];
 
-const GITHUB_ORIGIN = 'https://github.com';
 const DEVICE_CODE_URL = 'https://github.com/login/device/code';
 const ACCESS_TOKEN_URL = 'https://github.com/login/oauth/access_token';
 const ACCESS_TOKEN_GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:device_code';

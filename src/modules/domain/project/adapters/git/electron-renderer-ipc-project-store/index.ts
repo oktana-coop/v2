@@ -13,9 +13,11 @@ import {
   BranchSwitchConflictError,
   MergeConflictError,
   MigrationError,
+  UnsupportedRemoteProtocolError,
   VersionControlBranchSwitchConflictErrorTag,
   VersionControlMergeConflictErrorTag,
   VersionControlMigrationErrorTag,
+  VersionControlUnsupportedRemoteProtocolErrorTag,
 } from '../../../../../../modules/infrastructure/version-control';
 import { type EffectErrorType } from '../../../../../../utils/effect';
 import { DEFAULT_ASSETS_DIR_NAME, GIT_DIR_NAME } from '../../../constants';
@@ -441,6 +443,8 @@ export const createAdapter = (): ProjectStore => ({
       {
         [VersionedProjectValidationErrorTag]: ValidationError,
         [VersionedProjectRepositoryErrorTag]: RepositoryError,
+        [VersionControlUnsupportedRemoteProtocolErrorTag]:
+          UnsupportedRemoteProtocolError,
       } as ErrorRegistry<
         EffectErrorType<ReturnType<ProjectStore['pushToRemoteProject']>>
       >,
@@ -453,6 +457,8 @@ export const createAdapter = (): ProjectStore => ({
       {
         [VersionedProjectValidationErrorTag]: ValidationError,
         [VersionedProjectRepositoryErrorTag]: RepositoryError,
+        [VersionControlUnsupportedRemoteProtocolErrorTag]:
+          UnsupportedRemoteProtocolError,
       } as ErrorRegistry<
         EffectErrorType<ReturnType<ProjectStore['pullFromRemoteProject']>>
       >,

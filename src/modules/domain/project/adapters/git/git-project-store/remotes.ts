@@ -124,7 +124,7 @@ export const createRemoteOps = ({
             isoGitFs,
             isoGitHttp,
             dir: projectPath,
-            remote: remoteName,
+            remoteName,
             findHttpAuthorization,
           }),
           Effect.catchTag(VersionControlRepositoryErrorTag, (err) =>
@@ -146,7 +146,7 @@ export const createRemoteOps = ({
             isoGitFs,
             isoGitHttp,
             dir: projectPath,
-            remote: remoteName,
+            remoteName,
             findHttpAuthorization,
           }),
           Effect.catchTag(VersionControlRepositoryErrorTag, (err) =>
