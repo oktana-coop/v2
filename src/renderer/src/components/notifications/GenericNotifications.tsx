@@ -1,55 +1,48 @@
 import { useContext } from 'react';
 
 import {
-  type ErrorNotification as ErrorNotificationType,
-  type InfoNotification as InfoNotificationType,
   isErrorNotification,
   isSuccessNotification,
+  type Notification,
   NotificationsContext,
-  type SuccessNotification as SuccessNotificationType,
+  type NotificationType,
+  notificationTypes,
 } from '../../../../modules/infrastructure/notifications/browser';
 import { CheckIcon, ErrorIcon, InfoIcon } from '../icons';
+import { type IconProps } from '../icons/types';
 import { NotificationWithActions } from './NotificationWithActions';
 import { SimpleNotification } from './SimpleNotification';
 
-const InfoNotification = ({
-  notification,
-  onClose,
-}: {
-  notification: InfoNotificationType;
-  onClose: () => void;
-}) => (
-  <SimpleNotification
-    show={true}
-    onClose={onClose}
-    icon={InfoIcon}
-    title={notification.title}
-    message={notification.message}
-  />
-);
+const notificationTestIds: Record<NotificationType, string> = {
+  [notificationTypes.INFO_NOTIFICATION]: 'info-notification',
+  [notificationTypes.SUCCESS_NOTIFICATION]: 'success-notification',
+  [notificationTypes.ERROR_NOTIFICATION]: 'error-notification',
+};
 
-const SuccessNotification = ({
-  notification,
-  onClose,
-}: {
-  notification: SuccessNotificationType;
-  onClose: () => void;
-}) => (
-  <SimpleNotification
-    show={true}
-    onClose={onClose}
-    icon={CheckIcon}
-    iconClasses="text-green-400"
-    title={notification.title}
-    message={notification.message}
-  />
-);
+type NotificationAppearance = {
+  icon: React.ComponentType<IconProps>;
+  iconClasses?: string;
+};
 
-const ErrorNotification = ({
+const getNotificationAppearance = (
+  notification: Notification
+): NotificationAppearance => {
+  if (isErrorNotification(notification)) {
+    return { icon: ErrorIcon, iconClasses: 'text-red-400' };
+  }
+
+  if (isSuccessNotification(notification)) {
+    return { icon: CheckIcon, iconClasses: 'text-green-400' };
+  }
+
+  return { icon: InfoIcon };
+};
+
+const GenericNotification = ({
   notification,
   onClose,
 }: {
-  notification: ErrorNotificationType;
+  notification: Notification;
   onClose: () => void;
 }) => {
   const [mainAction, secondaryAction] = notification.actions;
@@ -57,11 +50,10 @@ const ErrorNotification = ({
   const props = {
     show: true,
     onClose,
-    icon: ErrorIcon,
-    iconClasses: 'text-red-400',
     title: notification.title,
     message: notification.message,
-    testId: 'error-notification',
+    testId: notificationTestIds[notification.type],
+    ...getNotificationAppearance(notification),
   };
 
   return mainAction ? (
@@ -85,31 +77,11 @@ export const GenericNotifications = () => {
     dismissNotification(id);
   };
 
-  return Object.values(notifications).map((notification) => {
-    if (isErrorNotification(notification)) {
-      return (
-        <ErrorNotification
-          key={notification.id}
-          notification={notification}
-          onClose={handleDismissNotification(notification.id)}
-        />
-      );
-    } else if (isSuccessNotification(notification)) {
-      return (
-        <SuccessNotification
-          key={notification.id}
-          notification={notification}
-          onClose={handleDismissNotification(notification.id)}
-        />
-      );
-    } else {
-      return (
-        <InfoNotification
-          key={notification.id}
-          notification={notification}
-          onClose={handleDismissNotification(notification.id)}
-        />
-      );
-    }
-  });
+  return Object.values(notifications).map((notification) => (
+    <GenericNotification
+      key={notification.id}
+      notification={notification}
+      onClose={handleDismissNotification(notification.id)}
+    />
+  ));
 };

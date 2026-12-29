@@ -3,14 +3,6 @@ import { z } from 'zod';
 
 import { notificationTypes } from './notification-types';
 
-const notificationInfoSchema = z.object({
-  id: z.uuidv4(),
-  title: z.string().min(1).max(64),
-  message: z.string().min(1).max(255),
-});
-
-type NotificationInfo = z.infer<typeof notificationInfoSchema>;
-
 const notificationActionSchema = z.object({
   label: z.string().min(1).max(64),
   run: z.custom<() => void>((value) => typeof value === 'function'),
@@ -18,7 +10,16 @@ const notificationActionSchema = z.object({
 
 export type NotificationAction = z.infer<typeof notificationActionSchema>;
 
-const infoNotificationSchema = notificationInfoSchema
+const baseNotificationSchema = z.object({
+  id: z.uuidv4(),
+  title: z.string().min(1).max(64),
+  message: z.string().min(1).max(255),
+  actions: z.array(notificationActionSchema).max(2),
+});
+
+type BaseNotification = z.infer<typeof baseNotificationSchema>;
+
+const infoNotificationSchema = baseNotificationSchema
   .extend({
     type: z.literal(notificationTypes.INFO_NOTIFICATION),
   })
@@ -26,7 +27,7 @@ const infoNotificationSchema = notificationInfoSchema
 
 export type InfoNotification = z.infer<typeof infoNotificationSchema>;
 
-const successNotificationSchema = notificationInfoSchema
+const successNotificationSchema = baseNotificationSchema
   .extend({
     type: z.literal(notificationTypes.SUCCESS_NOTIFICATION),
   })
@@ -34,10 +35,9 @@ const successNotificationSchema = notificationInfoSchema
 
 export type SuccessNotification = z.infer<typeof successNotificationSchema>;
 
-const errorNotificationSchema = notificationInfoSchema
+const errorNotificationSchema = baseNotificationSchema
   .extend({
     type: z.literal(notificationTypes.ERROR_NOTIFICATION),
-    actions: z.array(notificationActionSchema).max(2),
   })
   .brand('ErrorNotification');
 
@@ -51,43 +51,43 @@ export const notificationSchema = z.union([
 
 export type Notification = z.infer<typeof notificationSchema>;
 
+type CreateNotificationArgs = {
+  title: BaseNotification['title'];
+  message: BaseNotification['message'];
+  actions?: BaseNotification['actions'];
+};
+
 export const createInfoNotification = ({
   title,
   message,
-}: {
-  title: NotificationInfo['title'];
-  message: NotificationInfo['message'];
-}) =>
+  actions = [],
+}: CreateNotificationArgs) =>
   notificationSchema.parse({
     id: uuidv4(),
     type: notificationTypes.INFO_NOTIFICATION,
     title,
     message,
+    actions,
   });
 
 export const createSuccessNotification = ({
   title,
   message,
-}: {
-  title: NotificationInfo['title'];
-  message: NotificationInfo['message'];
-}) =>
+  actions = [],
+}: CreateNotificationArgs) =>
   notificationSchema.parse({
     id: uuidv4(),
     type: notificationTypes.SUCCESS_NOTIFICATION,
     title,
     message,
+    actions,
   });
 
 export const createErrorNotification = ({
   title,
   message,
   actions = [],
-}: {
-  title: NotificationInfo['title'];
-  message: NotificationInfo['message'];
-  actions?: NotificationAction[];
-}) =>
+}: CreateNotificationArgs) =>
   notificationSchema.parse({
     id: uuidv4(),
     type: notificationTypes.ERROR_NOTIFICATION,

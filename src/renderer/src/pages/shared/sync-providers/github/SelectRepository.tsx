@@ -2,8 +2,10 @@ import { useContext, useEffect, useState } from 'react';
 
 import { AuthContext } from '../../../../../../modules/auth/browser';
 import { GithubRepositoryInfo } from '../../../../../../modules/infrastructure/version-control';
+import { getRepositoryReadOnlyAccessDetails } from '../../../../app-state';
 import {
   Listbox,
+  ListboxDescription,
   ListboxLabel,
   ListboxOption,
 } from '../../../../components/inputs/Listbox';
@@ -41,17 +43,31 @@ export const SelectRepository = ({
   }, [githubUserInfo]);
 
   return (
-    <div className="max-w-64">
+    <div className="max-w-md">
       <Listbox
         placeholder="Select GitHub repository&hellip;"
         name="github-repository-select"
         onChange={handleSelect}
       >
-        {githubRepositories.map(({ fullName }) => (
-          <ListboxOption key={fullName} value={fullName} className="max-w-2xl">
-            <ListboxLabel>{fullName}</ListboxLabel>
-          </ListboxOption>
-        ))}
+        {githubRepositories.map(({ fullName, access }) => {
+          const readOnlyAccessDetails =
+            getRepositoryReadOnlyAccessDetails(access);
+
+          return (
+            <ListboxOption
+              key={fullName}
+              value={fullName}
+              className="max-w-2xl"
+            >
+              <ListboxLabel>{fullName}</ListboxLabel>
+              {readOnlyAccessDetails && (
+                <ListboxDescription>
+                  {readOnlyAccessDetails.label}
+                </ListboxDescription>
+              )}
+            </ListboxOption>
+          );
+        })}
       </Listbox>
     </div>
   );

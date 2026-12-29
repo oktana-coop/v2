@@ -63,6 +63,33 @@ export const selectGithubRepository = async ({
   await window.getByRole('option', { name: fullName }).click();
 };
 
+export const openCloneFromGithubDialog = async ({
+  window,
+}: {
+  window: Page;
+}): Promise<void> => {
+  await window
+    .getByRole('button', { name: 'Clone from GitHub' })
+    .first()
+    .click();
+  await window
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Connect' })
+    .click();
+};
+
+export const cloneSelectedGithubRepository = async ({
+  window,
+}: {
+  window: Page;
+}): Promise<void> => {
+  await window.getByRole('button', { name: 'Select Local Folder' }).click();
+
+  await window.waitForSelector('[data-testid="project-bottom-bar"]', {
+    timeout: 15_000,
+  });
+};
+
 export const cloneGithubRepository = async ({
   electronApp,
   window,
@@ -76,20 +103,9 @@ export const cloneGithubRepository = async ({
 }): Promise<void> => {
   await mockPickFolder({ electronApp, folderPath });
 
-  await window
-    .getByRole('button', { name: 'Clone from GitHub' })
-    .first()
-    .click();
-  await window
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Connect' })
-    .click();
+  await openCloneFromGithubDialog({ window });
   await selectGithubRepository({ window, fullName: repository.fullName });
-  await window.getByRole('button', { name: 'Select Local Folder' }).click();
-
-  await window.waitForSelector('[data-testid="project-bottom-bar"]', {
-    timeout: 15_000,
-  });
+  await cloneSelectedGithubRepository({ window });
 };
 
 export const connectGithubRepository = async ({

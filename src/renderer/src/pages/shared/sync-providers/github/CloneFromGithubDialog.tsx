@@ -1,9 +1,6 @@
 import { useContext, useState } from 'react';
 
-import {
-  AuthContext,
-  GITHUB_COLOR,
-} from '../../../../../../modules/auth/browser';
+import { AuthContext } from '../../../../../../modules/auth/browser';
 import { type GithubRepositoryInfo } from '../../../../../../modules/infrastructure/version-control';
 import {
   CloneFromGithubModalContext,
@@ -11,7 +8,8 @@ import {
 } from '../../../../app-state';
 import { Button } from '../../../../components/actions/Button';
 import { Modal } from '../../../../components/dialogs/Modal';
-import { GithubIcon } from '../../../../components/icons';
+import { GithubHeading } from './GithubHeading';
+import { ReadOnlyRepositoryWarning } from './ReadOnlyRepositoryWarning';
 import { SelectRepository } from './SelectRepository';
 import { GithubVerificationInfoDialog } from './VerificationInfoDialog';
 
@@ -34,12 +32,18 @@ export const CloneFromGithubDialog = ({
     cancelConnectingToGithub,
   } = useContext(AuthContext);
   const { closeCloneFromGithubModal } = useContext(CloneFromGithubModalContext);
-  const { openDirectory } = useContext(ProjectContext);
+  const {
+    openDirectory,
+    notifyIfGithubRepositoryIsReadOnly,
+    openGithubAppInstallPage,
+  } = useContext(ProjectContext);
 
   const handlePrimaryAction = async () => {
     if (selectedRepository) {
       await openDirectory(selectedRepository.cloneUrl);
       closeCloneFromGithubModal();
+      setSelectedRepository(null);
+      notifyIfGithubRepositoryIsReadOnly(selectedRepository.access);
     }
   };
 
@@ -47,14 +51,19 @@ export const CloneFromGithubDialog = ({
     setSelectedRepository(repository);
   };
 
+  const handleCancel = () => {
+    setSelectedRepository(null);
+    onCancel?.();
+  };
+
   return (
     <>
       <Modal
         isOpen={isOpen}
-        onClose={onCancel}
+        onClose={handleCancel}
         title="GitHub Integration"
         secondaryButton={
-          <Button variant="plain" onClick={onCancel}>
+          <Button variant="plain" onClick={handleCancel}>
             Cancel
           </Button>
         }
@@ -67,25 +76,26 @@ export const CloneFromGithubDialog = ({
           </Button>
         }
       >
-        <div className="flex items-center gap-2">
-          <GithubIcon
-            className={`flex-initial text-[${GITHUB_COLOR}] dark:text-white`}
-          />
-          {githubUserInfo ? (
+        {githubUserInfo ? (
+          <>
+            <GithubHeading>Connect a GitHub repository</GithubHeading>
+            <SelectRepository onSelect={handleSelectRepository} />
+          </>
+        ) : (
+          <div className="flex items-center gap-2">
             <div className="flex-auto">
-              <p className="mb-1 font-semibold">Connect a GitHub repository</p>
-              <SelectRepository onSelect={handleSelectRepository} />
+              <GithubHeading>GitHub</GithubHeading>
+              <p>Connect to GitHub</p>
             </div>
-          ) : (
-            <>
-              <div className="flex-auto">
-                <p className="mb-1 font-semibold">GitHub</p>
-                <p>Connect to GitHub</p>
-              </div>
-              <Button onClick={connectToGithub}>Connect</Button>
-            </>
-          )}
-        </div>
+            <Button onClick={connectToGithub}>Connect</Button>
+          </div>
+        )}
+        {selectedRepository && (
+          <ReadOnlyRepositoryWarning
+            access={selectedRepository.access}
+            openInstallPage={openGithubAppInstallPage}
+          />
+        )}
       </Modal>
       <GithubVerificationInfoDialog
         isOpen={!githubUserInfo && Boolean(githubDeviceFlowVerificationInfo)}

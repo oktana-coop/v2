@@ -7,6 +7,7 @@ import {
   githubAppInstallations,
   githubUserPermissions,
 } from './repository-access';
+import { stubGithubApi } from './test-utils';
 
 const accessToken = 'ghu_bob';
 const remoteUrl = 'https://github.com/alice/paper.git';
@@ -26,15 +27,6 @@ const readOnlyPaper = { ...paper, permissions: { push: false } };
 const installationOn = (account: typeof alice) => ({
   installations: [{ id: 7, account }],
 });
-
-const stubGithubApi = (responses: Record<string, unknown>) =>
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const path = String(input).replace('https://api.github.com', '');
-
-    return path in responses
-      ? new Response(JSON.stringify(responses[path]))
-      : new Response('{"message":"Not Found"}', { status: 404 });
-  });
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -114,6 +106,19 @@ describe('getGithubRepositoryAccess', () => {
     });
   });
 
+  it('leaves the app unknown when its installations cannot be read', async () => {
+    stubGithubApi({ [repositoryPath]: writablePaper });
+
+    const access = await Effect.runPromise(
+      getGithubRepositoryAccess({ accessToken, remoteUrl })
+    );
+
+    expect(access).toEqual({
+      userPermission: githubUserPermissions.WRITE,
+      appInstallation: githubAppInstallations.UNKNOWN,
+    });
+  });
+
   it('resolves read access in a repository the user cannot write to', async () => {
     stubGithubApi({ [repositoryPath]: readOnlyPaper });
 
@@ -125,6 +130,17 @@ describe('getGithubRepositoryAccess', () => {
       userPermission: githubUserPermissions.READ,
       appInstallation: githubAppInstallations.UNKNOWN,
     });
+  });
+
+  it('does not read the installations of the app for a repository the user cannot write to', async () => {
+    const fetchSpy = stubGithubApi({ [repositoryPath]: readOnlyPaper });
+
+    await Effect.runPromise(
+      getGithubRepositoryAccess({ accessToken, remoteUrl })
+    );
+
+    const requestedUrls = fetchSpy.mock.calls.map(([input]) => String(input));
+    expect(requestedUrls).toEqual([`https://api.github.com${repositoryPath}`]);
   });
 
   it('returns unknown access when GitHub leaves out the permissions', async () => {

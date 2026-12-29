@@ -14,12 +14,14 @@ import {
   createSuccessNotification,
   NotificationsContext,
 } from '../../../../../modules/infrastructure/notifications/browser';
+import { type GithubRepositoryAccess } from '../../../../../modules/infrastructure/version-control';
 import { type ProjectContextType, type ProjectStateSetters } from '../types';
+import { getGithubRepositoryAccess } from './github-repository-access';
 import {
   buildExplicitSyncErrorNotification,
   buildGeneralExplicitSyncErrorNotification,
-} from './error-notifications';
-import { getGithubRepositoryAccess } from './github-repository-access';
+  buildReadOnlyRepositoryNotification,
+} from './notifications';
 
 type RemoteDeps = Pick<
   ProjectContextType,
@@ -32,6 +34,8 @@ type RemoteOps = Pick<
   | 'addRemoteProject'
   | 'pushToRemoteProject'
   | 'pullFromRemoteProject'
+  | 'notifyIfGithubRepositoryIsReadOnly'
+  | 'openGithubAppInstallPage'
   | 'supportsSync'
 >;
 
@@ -208,10 +212,26 @@ export const useRemoteOps = ({
     openSyncSettings,
   ]);
 
+  const notifyIfGithubRepositoryIsReadOnly = useCallback(
+    (access: GithubRepositoryAccess) => {
+      const notification = buildReadOnlyRepositoryNotification({
+        access,
+        openInstallPage,
+      });
+
+      if (notification) {
+        dispatchNotification(notification);
+      }
+    },
+    [dispatchNotification, openInstallPage]
+  );
+
   return {
     addRemoteProject: handleAddRemoteProject,
     pushToRemoteProject: handlePushToRemoteProject,
     pullFromRemoteProject: handlePullFromRemoteProject,
+    notifyIfGithubRepositoryIsReadOnly,
+    openGithubAppInstallPage: openInstallPage,
     supportsSync: Boolean(remoteProject),
   };
 };

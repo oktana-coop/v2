@@ -8,6 +8,10 @@ import {
 } from '../../errors';
 import { type Branch } from '../../models';
 import { getFromGithubApi } from './api';
+import {
+  addAccessToGithubRepositories,
+  type GithubRepositoryAccess,
+} from './repository-access';
 
 type GetRepositoriesResponse = Endpoints['GET /user/repos']['response']['data'];
 
@@ -19,6 +23,7 @@ export type GithubRepositoryInfo = {
   defaultBranch: Branch;
   cloneUrl: string;
   sshUrl: string;
+  access: GithubRepositoryAccess;
 };
 
 export const getGithubUserRepositories = (
@@ -32,6 +37,9 @@ export const getGithubUserRepositories = (
     Effect.catchTag(VersionControlNotFoundErrorTag, (err) =>
       Effect.fail(new SyncProviderError(err.message))
     ),
+    Effect.flatMap((repos) =>
+      addAccessToGithubRepositories({ accessToken, repositories: repos })
+    ),
     Effect.map((repos) =>
       repos.map((repo) => ({
         id: repo.id,
@@ -42,6 +50,7 @@ export const getGithubUserRepositories = (
         defaultBranch: repo.default_branch as Branch,
         cloneUrl: repo.clone_url,
         sshUrl: repo.ssh_url,
+        access: repo.access,
       }))
     )
   );

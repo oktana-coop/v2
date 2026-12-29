@@ -1,4 +1,6 @@
 export {
+  getRepositoryReadOnlyAccessDetails,
+  isGithubAppNotInstalled,
   ProjectContext,
   type ProjectContextType,
   ProjectProvider,

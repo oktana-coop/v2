@@ -3,6 +3,11 @@ import * as Effect from 'effect/Effect';
 
 import { SyncProviderError } from '../../errors';
 import { getGithubUserRepositories } from './repositories';
+import {
+  githubAppInstallations,
+  githubUserPermissions,
+} from './repository-access';
+import { stubGithubApi } from './test-utils';
 
 const json = (body: unknown, init: ResponseInit = {}) =>
   new Response(JSON.stringify(body), {
@@ -43,7 +48,7 @@ describe('getGithubUserRepositories', () => {
       getGithubUserRepositories('ghu_token')
     );
 
-    expect(repositories).toEqual([
+    expect(repositories).toMatchObject([
       {
         id: 1,
         name: 'paper',
@@ -54,6 +59,121 @@ describe('getGithubUserRepositories', () => {
         sshUrl: 'git@github.com:alice/paper.git',
       },
     ]);
+  });
+
+  describe('the access to each repository', () => {
+    const alice = { id: 1, login: 'alice' };
+    const lab = { id: 2, login: 'lab' };
+
+    const repositoriesPath = '/user/repos?sort=updated&per_page=50';
+    const installationsPath = '/user/installations?per_page=100&page=1';
+    const aliceInstallationRepositoriesPath =
+      '/user/installations/7/repositories?per_page=100&page=1';
+    const labInstallationRepositoriesPath =
+      '/user/installations/8/repositories?per_page=100&page=1';
+
+    const paper = {
+      id: 10,
+      full_name: 'alice/paper',
+      owner: alice,
+      permissions: { push: true },
+    };
+    const notes = {
+      id: 11,
+      full_name: 'alice/notes',
+      owner: alice,
+      permissions: { push: true },
+    };
+    const handbook = {
+      id: 12,
+      full_name: 'lab/handbook',
+      owner: lab,
+      permissions: { push: true },
+    };
+    const guidelines = {
+      id: 13,
+      full_name: 'lab/guidelines',
+      owner: lab,
+      permissions: { push: false },
+    };
+
+    it('tells whether the user can write to it and whether the app is installed on it', async () => {
+      stubGithubApi({
+        [repositoriesPath]: [paper, notes, handbook, guidelines],
+        [installationsPath]: {
+          installations: [
+            { id: 7, account: alice },
+            { id: 8, account: lab },
+          ],
+        },
+        [aliceInstallationRepositoriesPath]: {
+          repositories: [{ id: paper.id }],
+        },
+        [labInstallationRepositoriesPath]: {
+          repositories: [{ id: handbook.id }, { id: guidelines.id }],
+        },
+      });
+
+      const repositories = await Effect.runPromise(
+        getGithubUserRepositories('ghu_token')
+      );
+
+      expect(repositories).toMatchObject([
+        {
+          fullName: 'alice/paper',
+          access: {
+            userPermission: githubUserPermissions.WRITE,
+            appInstallation: githubAppInstallations.INSTALLED,
+          },
+        },
+        {
+          fullName: 'alice/notes',
+          access: {
+            userPermission: githubUserPermissions.WRITE,
+            appInstallation: githubAppInstallations.NOT_INSTALLED,
+          },
+        },
+        {
+          fullName: 'lab/handbook',
+          access: {
+            userPermission: githubUserPermissions.WRITE,
+            appInstallation: githubAppInstallations.INSTALLED,
+          },
+        },
+        {
+          fullName: 'lab/guidelines',
+          access: {
+            userPermission: githubUserPermissions.READ,
+            appInstallation: githubAppInstallations.UNKNOWN,
+          },
+        },
+      ]);
+    });
+
+    it('leaves the app unknown when its installations cannot be read', async () => {
+      stubGithubApi({ [repositoriesPath]: [paper, guidelines] });
+
+      const repositories = await Effect.runPromise(
+        getGithubUserRepositories('ghu_token')
+      );
+
+      expect(repositories).toMatchObject([
+        {
+          fullName: 'alice/paper',
+          access: {
+            userPermission: githubUserPermissions.WRITE,
+            appInstallation: githubAppInstallations.UNKNOWN,
+          },
+        },
+        {
+          fullName: 'lab/guidelines',
+          access: {
+            userPermission: githubUserPermissions.READ,
+            appInstallation: githubAppInstallations.UNKNOWN,
+          },
+        },
+      ]);
+    });
   });
 
   it('fails with a sync provider error when GitHub refuses the request', async () => {

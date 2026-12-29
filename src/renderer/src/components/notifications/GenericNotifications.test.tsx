@@ -2,19 +2,15 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import {
   createErrorNotification,
+  createInfoNotification,
+  type Notification,
   type NotificationAction,
   NotificationsContext,
 } from '../../../../modules/infrastructure/notifications/browser';
 import { GenericNotifications } from './GenericNotifications';
 
-const renderErrorNotification = (actions: NotificationAction[]) => {
-  const notification = createErrorNotification({
-    title: 'Push Error',
-    message: "The app isn't installed on the project's repository.",
-    actions,
-  });
-
-  return render(
+const renderNotification = (notification: Notification) =>
+  render(
     <NotificationsContext.Provider
       value={{
         notifications: { [notification.id]: notification },
@@ -25,7 +21,15 @@ const renderErrorNotification = (actions: NotificationAction[]) => {
       <GenericNotifications />
     </NotificationsContext.Provider>
   );
-};
+
+const renderErrorNotification = (actions: NotificationAction[]) =>
+  renderNotification(
+    createErrorNotification({
+      title: 'Push Error',
+      message: "The app isn't installed on the project's repository.",
+      actions,
+    })
+  );
 
 describe('GenericNotifications', () => {
   it("runs an error notification's action", () => {
@@ -51,5 +55,20 @@ describe('GenericNotifications', () => {
 
     expect(openRepository).toHaveBeenCalledOnce();
     expect(openInstallPage).not.toHaveBeenCalled();
+  });
+
+  it("runs an info notification's action", () => {
+    const openInstallPage = vi.fn();
+    renderNotification(
+      createInfoNotification({
+        title: 'Read-only Repository',
+        message: "The app isn't installed on this repository.",
+        actions: [{ label: 'Open install page', run: openInstallPage }],
+      })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open install page' }));
+
+    expect(openInstallPage).toHaveBeenCalledOnce();
   });
 });
