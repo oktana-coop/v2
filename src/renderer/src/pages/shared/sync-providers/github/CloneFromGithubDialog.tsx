@@ -1,7 +1,6 @@
-import { useContext, useState } from 'react';
+import { useContext } from 'react';
 
 import { AuthContext } from '../../../../../../modules/auth/browser';
-import { type GithubRepositoryInfo } from '../../../../../../modules/infrastructure/version-control';
 import {
   CloneFromGithubModalContext,
   ProjectContext,
@@ -11,6 +10,7 @@ import { Modal } from '../../../../components/dialogs/Modal';
 import { GithubHeading } from './GithubHeading';
 import { ReadOnlyRepositoryWarning } from './ReadOnlyRepositoryWarning';
 import { SelectRepository } from './SelectRepository';
+import { useGithubRepositorySelection } from './use-github-repository-selection';
 import { GithubVerificationInfoDialog } from './VerificationInfoDialog';
 
 export type CloneFromGithubDialogProps = {
@@ -22,8 +22,12 @@ export const CloneFromGithubDialog = ({
   isOpen,
   onCancel,
 }: CloneFromGithubDialogProps) => {
-  const [selectedRepository, setSelectedRepository] =
-    useState<GithubRepositoryInfo | null>(null);
+  const {
+    repositories,
+    selectedRepository,
+    selectRepository,
+    clearSelectedRepository,
+  } = useGithubRepositorySelection({ shouldLoadRepositories: Boolean(isOpen) });
 
   const {
     githubUserInfo,
@@ -42,17 +46,13 @@ export const CloneFromGithubDialog = ({
     if (selectedRepository) {
       await openDirectory(selectedRepository.cloneUrl);
       closeCloneFromGithubModal();
-      setSelectedRepository(null);
+      clearSelectedRepository();
       notifyIfGithubRepositoryIsReadOnly(selectedRepository.access);
     }
   };
 
-  const handleSelectRepository = (repository: GithubRepositoryInfo) => {
-    setSelectedRepository(repository);
-  };
-
   const handleCancel = () => {
-    setSelectedRepository(null);
+    clearSelectedRepository();
     onCancel?.();
   };
 
@@ -79,7 +79,10 @@ export const CloneFromGithubDialog = ({
         {githubUserInfo ? (
           <>
             <GithubHeading>Connect a GitHub repository</GithubHeading>
-            <SelectRepository onSelect={handleSelectRepository} />
+            <SelectRepository
+              repositories={repositories}
+              onSelect={selectRepository}
+            />
           </>
         ) : (
           <div className="flex items-center gap-2">

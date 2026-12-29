@@ -1,11 +1,10 @@
 import * as Effect from 'effect/Effect';
 import { pipe } from 'effect/Function';
-import { useContext, useState } from 'react';
+import { useContext } from 'react';
 
 import { AuthContext } from '../../../../../../../modules/auth/browser';
 import {
   buildGithubRepositoryId,
-  type GithubRepositoryInfo,
   parseGithubUrlEffect,
   removeCredentialsFromRemoteUrl,
 } from '../../../../../../../modules/infrastructure/version-control';
@@ -14,6 +13,7 @@ import { Button } from '../../../../../components/actions/Button';
 import { GithubHeading } from '../../../../shared/sync-providers/github/GithubHeading';
 import { ReadOnlyRepositoryWarning } from '../../../../shared/sync-providers/github/ReadOnlyRepositoryWarning';
 import { SelectRepository } from '../../../../shared/sync-providers/github/SelectRepository';
+import { useGithubRepositorySelection } from '../../../../shared/sync-providers/github/use-github-repository-selection';
 import { GithubVerificationInfoDialog } from '../../../../shared/sync-providers/github/VerificationInfoDialog';
 
 const getRepositoryLabel = (url: string): string =>
@@ -26,9 +26,6 @@ const getRepositoryLabel = (url: string): string =>
   );
 
 export const GithubProjectSettings = () => {
-  const [selectedRepository, setSelectedRepository] =
-    useState<GithubRepositoryInfo | null>(null);
-
   const {
     githubDeviceFlowVerificationInfo,
     githubUserInfo,
@@ -39,14 +36,17 @@ export const GithubProjectSettings = () => {
   const { remoteProject, addRemoteProject, openGithubAppInstallPage } =
     useContext(ProjectContext);
 
-  const handleSelectRepository = (repository: GithubRepositoryInfo) => {
-    setSelectedRepository(repository);
-  };
+  const {
+    repositories,
+    selectedRepository,
+    selectRepository,
+    clearSelectedRepository,
+  } = useGithubRepositorySelection({ shouldLoadRepositories: !remoteProject });
 
   const handleConnectSelectedRepository = () => {
     if (selectedRepository) {
       addRemoteProject(selectedRepository.cloneUrl);
-      setSelectedRepository(null);
+      clearSelectedRepository();
     }
   };
 
@@ -67,7 +67,10 @@ export const GithubProjectSettings = () => {
                   <strong>{getRepositoryLabel(remoteProject.url)}</strong>
                 </span>
               ) : (
-                <SelectRepository onSelect={handleSelectRepository} />
+                <SelectRepository
+                  repositories={repositories}
+                  onSelect={selectRepository}
+                />
               )}
             </div>
             {!remoteProject && (

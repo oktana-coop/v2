@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import { AuthContext } from '../../../../../../modules/auth/browser';
 import {
   type Branch,
   githubAppInstallations,
@@ -49,44 +48,17 @@ const guidelines = createRepository({
   },
 });
 
-const renderSelectRepository = (repositories: GithubRepositoryInfo[]) => {
-  window.versionControlSyncProvidersAPI = {
-    getGithubUserRepositories: vi
-      .fn<() => Promise<GithubRepositoryInfo[]>>()
-      .mockResolvedValue(repositories),
-    getGithubRepositoryAccess: vi.fn(),
-  };
-
-  return render(
-    <AuthContext.Provider
-      value={{
-        username: null,
-        email: null,
-        githubUserInfo: {
-          username: 'alice',
-          name: null,
-          email: null,
-          avatarUrl: '',
-        },
-        githubDeviceFlowVerificationInfo: null,
-        setUsername: vi.fn(),
-        setEmail: vi.fn(),
-        connectToGithub: vi.fn(),
-        cancelConnectingToGithub: vi.fn(),
-        disconnectFromGithub: vi.fn(),
-      }}
-    >
-      <SelectRepository onSelect={vi.fn()} />
-    </AuthContext.Provider>
-  );
-};
-
 const openRepositoryList = () =>
   fireEvent.keyDown(screen.getByRole('button'), { key: 'ArrowDown' });
 
 describe('SelectRepository', () => {
   it('shows more than the name only for the repositories that the editor cannot push to', async () => {
-    renderSelectRepository([paper, notes, guidelines]);
+    render(
+      <SelectRepository
+        repositories={[paper, notes, guidelines]}
+        onSelect={vi.fn()}
+      />
+    );
 
     openRepositoryList();
 
