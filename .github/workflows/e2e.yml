@@ -7,14 +7,31 @@ on:
         required: false
         default: '["ubuntu-latest","windows-latest"]'
         type: string
+      ref:
+        description: 'Commit to test'
+        required: false
+        default: ${{ github.sha }}
+        type: string
     secrets:
       OKTANA_NPM_TOKEN:
         required: true
 jobs:
   e2e:
+    name: ${{ matrix.group.name }} (${{ matrix.os }})
     strategy:
+      fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.platforms) }}
+        group:
+          - name: collaboration
+            files: 'e2e/collaboration'
+          - name: versioning
+            files: 'e2e/versioning'
+          - name: editing
+            files: 'e2e/editing'
+          # Every other folder
+          - name: other
+            files: 'e2e/(?!collaboration)(?!versioning)(?!editing)'
     runs-on: ${{ matrix.os }}
     env:
       OKTANA_NPM_TOKEN: ${{ secrets.OKTANA_NPM_TOKEN }}
@@ -23,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ inputs.ref }}
           lfs: true
       - name: Setup pnpm
         uses: pnpm/action-setup@v5
@@ -60,14 +77,16 @@ jobs:
       # Other operating systems (Windows, macOS) can run Playwright directly.
       - name: Run E2E tests (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum pnpm exec playwright test
+        run: xvfb-run --auto-servernum pnpm exec playwright test '${{ matrix.group.files }}'
       - name: Run E2E tests
         if: runner.os != 'Linux'
-        run: pnpm exec playwright test
+        # In PowerShell, the parentheses in the file pattern would break the pnpm command.
+        shell: bash
+        run: pnpm exec playwright test '${{ matrix.group.files }}'
       - name: Upload E2E results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-results-${{ matrix.os }}
+          name: e2e-results-${{ matrix.os }}-${{ matrix.group.name }}
           path: e2e-results/
           retention-days: 3
