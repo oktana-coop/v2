@@ -8,10 +8,12 @@ import {
 } from '../../../../../modules/domain/project';
 import {
   createErrorNotification,
+  createInfoNotification,
   type Notification,
   type NotificationAction,
 } from '../../../../../modules/infrastructure/notifications/browser';
 import {
+  type GithubRepositoryAccess,
   type RemoteProtocol,
   remoteProtocols,
   type SyncProviderAuthenticationError,
@@ -21,6 +23,10 @@ import {
   VersionControlUnsupportedRemoteProtocolErrorTag,
 } from '../../../../../modules/infrastructure/version-control';
 import { type EffectErrorType } from '../../../../../utils/effect';
+import {
+  getRepositoryReadOnlyAccessDetails,
+  isGithubAppNotInstalled,
+} from './github-repository-access';
 
 type NotificationContent = {
   message: string;
@@ -177,3 +183,25 @@ export const buildExplicitSyncErrorNotification = (
     title: getErrorTitle(args.operation),
     ...mapExplicitSyncErrorToNotificationContent(args),
   });
+
+export const buildReadOnlyRepositoryNotification = ({
+  access,
+  openInstallPage,
+}: {
+  access: GithubRepositoryAccess;
+  openInstallPage: () => void;
+}): Notification | null => {
+  const details = getRepositoryReadOnlyAccessDetails(access);
+
+  if (!details) {
+    return null;
+  }
+
+  return createInfoNotification({
+    title: 'Read-only Repository',
+    message: `${details.problem}. ${details.resolution}`,
+    actions: isGithubAppNotInstalled(access)
+      ? [{ label: 'Open install page', run: openInstallPage }]
+      : [],
+  });
+};

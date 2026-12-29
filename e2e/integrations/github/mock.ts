@@ -3,6 +3,8 @@ import type { ElectronApplication } from '@playwright/test';
 export type GithubRepositoryStub = {
   fullName: string;
   cloneUrl: string;
+  userCanWrite?: boolean;
+  appInstalled?: boolean;
 };
 
 export type GithubAccountStub = {
@@ -25,6 +27,12 @@ export const installGithubMock = async ({
 }): Promise<void> =>
   electronApp.evaluate(
     (_electron, stub) => {
+      const owner = { id: 1, login: stub.account.login };
+      const appInstallationId = 1;
+      const repositories = stub.account.repositories.map(
+        (repository, index) => ({ ...repository, id: index + 1 })
+      );
+
       // Keyed by address without the query, which the requests vary.
       const responses: Record<string, unknown> = {
         'https://github.com/login/device/code': {
@@ -51,17 +59,28 @@ export const installGithubMock = async ({
           email: null,
           avatar_url: '',
         },
-        'https://api.github.com/user/repos': stub.account.repositories.map(
-          ({ fullName, cloneUrl }, index) => ({
-            id: index + 1,
+        'https://api.github.com/user/repos': repositories.map(
+          ({ id, fullName, cloneUrl, userCanWrite = true }) => ({
+            id,
             name: fullName.split('/')[1],
             full_name: fullName,
             private: true,
             default_branch: 'main',
             clone_url: cloneUrl,
             ssh_url: '',
+            owner,
+            permissions: { push: userCanWrite },
           })
         ),
+        'https://api.github.com/user/installations': {
+          installations: [{ id: appInstallationId, account: owner }],
+        },
+        [`https://api.github.com/user/installations/${appInstallationId}/repositories`]:
+          {
+            repositories: repositories
+              .filter(({ appInstalled = true }) => appInstalled)
+              .map(({ id }) => ({ id })),
+          },
       };
       const githubHosts = ['github.com', 'api.github.com'];
 

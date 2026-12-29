@@ -11,6 +11,7 @@ import {
   type Branch,
   type ChangedDocument,
   type Commit,
+  type GithubRepositoryAccess,
   type MergeConflictInfo,
 } from '../../../../modules/infrastructure/version-control';
 import { type Unsubscribe } from '../../../../utils/effect';
@@ -73,6 +74,8 @@ export type ProjectContextType = {
   addRemoteProject: (url: string) => Promise<void>;
   pushToRemoteProject: () => Promise<void>;
   pullFromRemoteProject: () => Promise<void>;
+  notifyIfGithubRepositoryIsReadOnly: (access: GithubRepositoryAccess) => void;
+  openGithubAppInstallPage: () => void;
   pulledUpstreamChanges: boolean;
   onHandlePulledUpstreamChanges: () => void;
   pendingNewDocument: PendingNewDocument | null;

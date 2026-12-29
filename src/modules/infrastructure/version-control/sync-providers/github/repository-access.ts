@@ -45,9 +45,15 @@ export type GithubRepositoryAccess = {
   appInstallation: GithubAppInstallation;
 };
 
+type RepositoryWithPermissions = {
+  id: number;
+  owner: { id: number };
+  permissions?: { push: boolean };
+};
+
 const getUserPermission = ({
   permissions,
-}: RepositoryResponse): GithubUserPermission => {
+}: RepositoryWithPermissions): GithubUserPermission => {
   if (!permissions) {
     return githubUserPermissions.UNKNOWN;
   }
@@ -57,14 +63,22 @@ const getUserPermission = ({
     : githubUserPermissions.READ;
 };
 
-const findAppInstallation = ({
+const userHasWritePermission = (
+  repository: RepositoryWithPermissions
+): boolean => getUserPermission(repository) === githubUserPermissions.WRITE;
+
+const getIdsOfRepositoriesWithApp = ({
   accessToken,
-  repository,
+  installedOnAccountIds,
 }: {
   accessToken: string;
-  repository: RepositoryResponse;
-}): Effect.Effect<GithubAppInstallation, SyncProviderError, never> =>
-  pipe(
+  installedOnAccountIds: number[];
+}): Effect.Effect<number[], SyncProviderError, never> => {
+  if (installedOnAccountIds.length === 0) {
+    return Effect.succeed([]);
+  }
+
+  return pipe(
     getItemsFromAllPages({
       path: '/user/installations',
       accessToken,
@@ -72,7 +86,10 @@ const findAppInstallation = ({
         installations,
     }),
     Effect.map((installations) =>
-      installations.filter(({ account }) => account?.id === repository.owner.id)
+      installations.filter(
+        ({ account }) =>
+          account !== null && installedOnAccountIds.includes(account.id)
+      )
     ),
     Effect.flatMap(
       Effect.forEach(({ id }) =>
@@ -85,33 +102,73 @@ const findAppInstallation = ({
         })
       )
     ),
-    Effect.map((repositories) =>
-      repositories.flat().some(({ id }) => id === repository.id)
-        ? githubAppInstallations.INSTALLED
-        : githubAppInstallations.NOT_INSTALLED
-    )
+    Effect.map((repositories) => repositories.flat().map(({ id }) => id))
   );
+};
 
-const getAccessFromRepository = ({
-  accessToken,
+const getAccessFromUserPermissionAlone = (
+  repository: RepositoryWithPermissions
+): GithubRepositoryAccess => ({
+  userPermission: getUserPermission(repository),
+  appInstallation: githubAppInstallations.UNKNOWN,
+});
+
+const getAccess = ({
   repository,
+  idsOfRepositoriesWithApp,
 }: {
-  accessToken: string;
-  repository: RepositoryResponse;
-}): Effect.Effect<GithubRepositoryAccess, SyncProviderError, never> => {
-  const userPermission = getUserPermission(repository);
-
+  repository: RepositoryWithPermissions;
+  idsOfRepositoriesWithApp: number[];
+}): GithubRepositoryAccess => {
   // GitHub lists an installation's repositories only when the user has a role
   // on them, so a missing one says nothing about the app for other users.
-  return userPermission === githubUserPermissions.WRITE
-    ? pipe(
-        findAppInstallation({ accessToken, repository }),
-        Effect.map((appInstallation) => ({ userPermission, appInstallation }))
+  if (!userHasWritePermission(repository)) {
+    return getAccessFromUserPermissionAlone(repository);
+  }
+
+  return {
+    userPermission: githubUserPermissions.WRITE,
+    appInstallation: idsOfRepositoriesWithApp.includes(repository.id)
+      ? githubAppInstallations.INSTALLED
+      : githubAppInstallations.NOT_INSTALLED,
+  };
+};
+
+type WithAccess<Repository> = Repository & { access: GithubRepositoryAccess };
+
+export const addAccessToGithubRepositories = <
+  Repository extends RepositoryWithPermissions,
+>({
+  accessToken,
+  repositories,
+}: {
+  accessToken: string;
+  repositories: Repository[];
+}): Effect.Effect<WithAccess<Repository>[], never, never> => {
+  const writableRepositoriesOwnerIds = repositories
+    .filter(userHasWritePermission)
+    .map(({ owner }) => owner.id);
+
+  const addAccess = (
+    getAccessToRepository: (repository: Repository) => GithubRepositoryAccess
+  ) =>
+    repositories.map((repository) => ({
+      ...repository,
+      access: getAccessToRepository(repository),
+    }));
+
+  return pipe(
+    getIdsOfRepositoriesWithApp({
+      accessToken,
+      installedOnAccountIds: writableRepositoriesOwnerIds,
+    }),
+    Effect.map((idsOfRepositoriesWithApp) =>
+      addAccess((repository) =>
+        getAccess({ repository, idsOfRepositoriesWithApp })
       )
-    : Effect.succeed({
-        userPermission,
-        appInstallation: githubAppInstallations.UNKNOWN,
-      });
+    ),
+    Effect.orElseSucceed(() => addAccess(getAccessFromUserPermissionAlone))
+  );
 };
 
 // GitHub usernames are case-insensitive.
@@ -164,8 +221,12 @@ export const getGithubRepositoryAccess = ({
           accessToken,
         }),
         Effect.flatMap((repository) =>
-          getAccessFromRepository({ accessToken, repository })
+          addAccessToGithubRepositories({
+            accessToken,
+            repositories: [repository],
+          })
         ),
+        Effect.map(([{ access }]) => access),
         Effect.catchTag(VersionControlNotFoundErrorTag, () =>
           inferAccessFromOwner({
             accessToken,
