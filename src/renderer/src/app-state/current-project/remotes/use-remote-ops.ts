@@ -1,30 +1,25 @@
 import * as Effect from 'effect/Effect';
 import { pipe } from 'effect/Function';
 import { useCallback, useContext } from 'react';
+import { useNavigate } from 'react-router';
 
-import { DEFAULT_REMOTE_PROJECT_NAME } from '../../../../modules/domain/project';
+import {
+  DEFAULT_REMOTE_PROJECT_NAME,
+  pullFromRemoteProject,
+  pushToRemoteProject,
+} from '../../../../../modules/domain/project';
+import { ElectronContext } from '../../../../../modules/infrastructure/cross-platform/browser';
 import {
   createErrorNotification,
   createSuccessNotification,
   NotificationsContext,
-} from '../../../../modules/infrastructure/notifications/browser';
+} from '../../../../../modules/infrastructure/notifications/browser';
+import { type ProjectContextType, type ProjectStateSetters } from '../types';
 import {
-  type RemoteProtocol,
-  remoteProtocols,
-  VersionControlUnsupportedRemoteProtocolErrorTag,
-} from '../../../../modules/infrastructure/version-control';
-import { type ProjectContextType, type ProjectStateSetters } from './types';
-
-const getUnsupportedProtocolMessage = (protocol: RemoteProtocol): string => {
-  switch (protocol) {
-    case remoteProtocols.SSH:
-      return 'SSH remotes are only supported for github.com.';
-    case remoteProtocols.FILE:
-      return 'Remotes in a local folder are not supported.';
-    default:
-      return "The remote's protocol is not supported.";
-  }
-};
+  buildExplicitSyncErrorNotification,
+  buildGeneralExplicitSyncErrorNotification,
+} from './error-notifications';
+import { getGithubRepositoryAccess } from './github-repository-access';
 
 type RemoteDeps = Pick<
   ProjectContextType,
@@ -47,7 +42,22 @@ export const useRemoteOps = ({
   setRemoteProject,
   setPulledUpstreamChanges,
 }: RemoteDeps): RemoteOps => {
+  const navigate = useNavigate();
   const { dispatchNotification } = useContext(NotificationsContext);
+  const {
+    config: { githubAppUrl },
+    openExternalLink,
+  } = useContext(ElectronContext);
+
+  const openInstallPage = useCallback(
+    () => openExternalLink(`${githubAppUrl}/installations/new`),
+    [openExternalLink, githubAppUrl]
+  );
+
+  const openSyncSettings = useCallback(
+    () => navigate('/settings/sync'),
+    [navigate]
+  );
 
   const handleAddRemoteProject = useCallback(
     async (url: string) => {
@@ -105,7 +115,10 @@ export const useRemoteOps = ({
     try {
       const notification = await Effect.runPromise(
         pipe(
-          projectStore.pushToRemoteProject({
+          pushToRemoteProject({
+            pushToRemote: projectStore.pushToRemoteProject,
+            getGithubRepositoryAccess,
+          })({
             projectId,
             remoteName: remoteProject.name,
           }),
@@ -115,18 +128,16 @@ export const useRemoteOps = ({
               message: `Changes have been successfully pushed to the remote project.`,
             })
           ),
-          Effect.catchTag(
-            VersionControlUnsupportedRemoteProtocolErrorTag,
-            (err) => {
-              console.error(err);
-
-              return Effect.succeed(
-                createErrorNotification({
-                  title: 'Push Error',
-                  message: getUnsupportedProtocolMessage(err.data.protocol),
-                })
-              );
-            }
+          Effect.tapError((error) => Effect.sync(() => console.error(error))),
+          Effect.catchAll((error) =>
+            Effect.succeed(
+              buildExplicitSyncErrorNotification({
+                error,
+                operation: 'push',
+                openInstallPage,
+                openSyncSettings,
+              })
+            )
           )
         )
       );
@@ -134,14 +145,16 @@ export const useRemoteOps = ({
       dispatchNotification(notification);
     } catch (err) {
       console.error(err);
-
-      const notification = createErrorNotification({
-        title: 'Push Error',
-        message: `An error happened when trying to push to the remote project.`,
-      });
-      dispatchNotification(notification);
+      dispatchNotification(buildGeneralExplicitSyncErrorNotification('push'));
     }
-  }, [projectStore, projectId, remoteProject, dispatchNotification]);
+  }, [
+    projectStore,
+    projectId,
+    remoteProject,
+    dispatchNotification,
+    openInstallPage,
+    openSyncSettings,
+  ]);
 
   const handlePullFromRemoteProject = useCallback(async () => {
     if (!projectStore || !projectId || !remoteProject) {
@@ -153,23 +166,24 @@ export const useRemoteOps = ({
     try {
       const errorNotification = await Effect.runPromise(
         pipe(
-          projectStore.pullFromRemoteProject({
+          pullFromRemoteProject({
+            pullFromRemote: projectStore.pullFromRemoteProject,
+            getGithubRepositoryAccess,
+          })({
             projectId,
             remoteName: remoteProject.name,
           }),
           Effect.map(() => null),
-          Effect.catchTag(
-            VersionControlUnsupportedRemoteProtocolErrorTag,
-            (err) => {
-              console.error(err);
-
-              return Effect.succeed(
-                createErrorNotification({
-                  title: 'Pull Error',
-                  message: getUnsupportedProtocolMessage(err.data.protocol),
-                })
-              );
-            }
+          Effect.tapError((error) => Effect.sync(() => console.error(error))),
+          Effect.catchAll((error) =>
+            Effect.succeed(
+              buildExplicitSyncErrorNotification({
+                error,
+                operation: 'pull',
+                openInstallPage,
+                openSyncSettings,
+              })
+            )
           )
         )
       );
@@ -182,15 +196,17 @@ export const useRemoteOps = ({
       setPulledUpstreamChanges(true);
     } catch (err) {
       console.error(err);
-
-      const notification = createErrorNotification({
-        title: 'Pull Error',
-        message: `An error happened when trying to pull changes from the remote project.`,
-      });
-      dispatchNotification(notification);
+      dispatchNotification(buildGeneralExplicitSyncErrorNotification('pull'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectStore, projectId, remoteProject, dispatchNotification]);
+  }, [
+    projectStore,
+    projectId,
+    remoteProject,
+    dispatchNotification,
+    openInstallPage,
+    openSyncSettings,
+  ]);
 
   return {
     addRemoteProject: handleAddRemoteProject,

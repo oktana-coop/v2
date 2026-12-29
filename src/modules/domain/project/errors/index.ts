@@ -89,3 +89,19 @@ export const VersionedProjectTextDecodingErrorTag =
 export class TextDecodingError extends Cause.YieldableError {
   readonly _tag = VersionedProjectTextDecodingErrorTag;
 }
+
+export const RemoteProjectNotFoundErrorTag = 'RemoteProjectNotFoundError';
+export class RemoteProjectNotFoundError extends Cause.YieldableError {
+  readonly _tag = RemoteProjectNotFoundErrorTag;
+  readonly data;
+
+  constructor(message: string, data: { url: string }) {
+    super(message);
+    this.data = data;
+  }
+}
+
+export const GithubAppNotInstalledErrorTag = 'GithubAppNotInstalledError';
+export class GithubAppNotInstalledError extends Cause.YieldableError {
+  readonly _tag = GithubAppNotInstalledErrorTag;
+}

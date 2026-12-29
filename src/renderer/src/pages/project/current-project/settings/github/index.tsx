@@ -7,7 +7,7 @@ import {
   GITHUB_COLOR,
 } from '../../../../../../../modules/auth/browser';
 import {
-  getGithubFullName,
+  buildGithubRepositoryId,
   type GithubRepositoryInfo,
   parseGithubUrlEffect,
   removeCredentialsFromRemoteUrl,
@@ -22,7 +22,7 @@ const getRepositoryLabel = (url: string): string =>
   Effect.runSync(
     pipe(
       parseGithubUrlEffect(url),
-      Effect.map(getGithubFullName),
+      Effect.map(buildGithubRepositoryId),
       Effect.orElseSucceed(() => removeCredentialsFromRemoteUrl(url))
     )
   );

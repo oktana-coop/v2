@@ -13,10 +13,14 @@ import {
   BranchSwitchConflictError,
   MergeConflictError,
   MigrationError,
+  SyncProviderAuthenticationError,
+  SyncProviderAuthorizationError,
   UnsupportedRemoteProtocolError,
   VersionControlBranchSwitchConflictErrorTag,
   VersionControlMergeConflictErrorTag,
   VersionControlMigrationErrorTag,
+  VersionControlSyncProviderAuthenticationErrorTag,
+  VersionControlSyncProviderAuthorizationErrorTag,
   VersionControlUnsupportedRemoteProtocolErrorTag,
 } from '../../../../../../modules/infrastructure/version-control';
 import { type EffectErrorType } from '../../../../../../utils/effect';
@@ -25,6 +29,8 @@ import {
   DeletedDocumentError,
   DocumentNotOnCurrentRefError,
   NotFoundError,
+  RemoteProjectNotFoundError,
+  RemoteProjectNotFoundErrorTag,
   RepositoryError,
   TextDecodingError,
   ValidationError,
@@ -443,8 +449,13 @@ export const createAdapter = (): ProjectStore => ({
       {
         [VersionedProjectValidationErrorTag]: ValidationError,
         [VersionedProjectRepositoryErrorTag]: RepositoryError,
+        [RemoteProjectNotFoundErrorTag]: RemoteProjectNotFoundError,
         [VersionControlUnsupportedRemoteProtocolErrorTag]:
           UnsupportedRemoteProtocolError,
+        [VersionControlSyncProviderAuthenticationErrorTag]:
+          SyncProviderAuthenticationError,
+        [VersionControlSyncProviderAuthorizationErrorTag]:
+          SyncProviderAuthorizationError,
       } as ErrorRegistry<
         EffectErrorType<ReturnType<ProjectStore['pushToRemoteProject']>>
       >,
@@ -457,8 +468,13 @@ export const createAdapter = (): ProjectStore => ({
       {
         [VersionedProjectValidationErrorTag]: ValidationError,
         [VersionedProjectRepositoryErrorTag]: RepositoryError,
+        [RemoteProjectNotFoundErrorTag]: RemoteProjectNotFoundError,
         [VersionControlUnsupportedRemoteProtocolErrorTag]:
           UnsupportedRemoteProtocolError,
+        [VersionControlSyncProviderAuthenticationErrorTag]:
+          SyncProviderAuthenticationError,
+        [VersionControlSyncProviderAuthorizationErrorTag]:
+          SyncProviderAuthorizationError,
       } as ErrorRegistry<
         EffectErrorType<ReturnType<ProjectStore['pullFromRemoteProject']>>
       >,

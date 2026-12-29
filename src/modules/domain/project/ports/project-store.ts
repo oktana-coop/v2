@@ -19,6 +19,8 @@ import {
   MergeConflictError,
   type MergeConflictInfo,
   MigrationError,
+  SyncProviderAuthenticationError,
+  SyncProviderAuthorizationError,
   UnsupportedRemoteProtocolError,
 } from '../../../../modules/infrastructure/version-control';
 import { type Email, type Username } from '../../../auth';
@@ -26,6 +28,7 @@ import {
   DeletedDocumentError,
   DocumentNotOnCurrentRefError,
   NotFoundError,
+  RemoteProjectNotFoundError,
   RepositoryError,
   TextDecodingError,
   ValidationError,
@@ -551,14 +554,24 @@ export type ProjectStore = {
     args: ProjectPushToRemoteProjectArgs
   ) => Effect.Effect<
     void,
-    ValidationError | RepositoryError | UnsupportedRemoteProtocolError,
+    | ValidationError
+    | RepositoryError
+    | RemoteProjectNotFoundError
+    | UnsupportedRemoteProtocolError
+    | SyncProviderAuthenticationError
+    | SyncProviderAuthorizationError,
     never
   >;
   pullFromRemoteProject: (
     args: ProjectPullFromRemoteProjectArgs
   ) => Effect.Effect<
     void,
-    ValidationError | RepositoryError | UnsupportedRemoteProtocolError,
+    | ValidationError
+    | RepositoryError
+    | RemoteProjectNotFoundError
+    | UnsupportedRemoteProtocolError
+    | SyncProviderAuthenticationError
+    | SyncProviderAuthorizationError,
     never
   >;
   getProjectCommitHistory: (

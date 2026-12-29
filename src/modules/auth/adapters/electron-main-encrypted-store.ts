@@ -6,7 +6,10 @@ import { safeStorage } from 'electron';
 import { mapErrorTo } from '../../../utils/errors';
 import {
   Filesystem,
+  FilesystemAccessControlErrorTag,
+  FilesystemDataIntegrityErrorTag,
   FilesystemNotFoundErrorTag,
+  FilesystemRepositoryErrorTag,
 } from '../../infrastructure/filesystem';
 import { NotFoundError, RepositoryError } from '../errors';
 import { EncryptedStore } from '../ports/encrypted-store';
@@ -85,12 +88,16 @@ export const createAdapter = ({
       Effect.flatMap((path) =>
         pipe(
           filesystem.readBinaryFile(path),
-          Effect.catchTag(FilesystemNotFoundErrorTag, () =>
-            Effect.fail(new NotFoundError('Encrypted file not found'))
-          ),
-          Effect.catchAll((err) =>
-            Effect.fail(new RepositoryError(err.message))
-          )
+          Effect.catchTags({
+            [FilesystemNotFoundErrorTag]: () =>
+              Effect.fail(new NotFoundError('Encrypted file not found')),
+            [FilesystemAccessControlErrorTag]: (err) =>
+              Effect.fail(new RepositoryError(err.message)),
+            [FilesystemRepositoryErrorTag]: (err) =>
+              Effect.fail(new RepositoryError(err.message)),
+            [FilesystemDataIntegrityErrorTag]: (err) =>
+              Effect.fail(new RepositoryError(err.message)),
+          })
         )
       ),
       Effect.flatMap(({ content }) =>

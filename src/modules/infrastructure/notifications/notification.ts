@@ -11,6 +11,13 @@ const notificationInfoSchema = z.object({
 
 type NotificationInfo = z.infer<typeof notificationInfoSchema>;
 
+const notificationActionSchema = z.object({
+  label: z.string().min(1).max(64),
+  run: z.custom<() => void>((value) => typeof value === 'function'),
+});
+
+export type NotificationAction = z.infer<typeof notificationActionSchema>;
+
 const infoNotificationSchema = notificationInfoSchema
   .extend({
     type: z.literal(notificationTypes.INFO_NOTIFICATION),
@@ -30,6 +37,7 @@ export type SuccessNotification = z.infer<typeof successNotificationSchema>;
 const errorNotificationSchema = notificationInfoSchema
   .extend({
     type: z.literal(notificationTypes.ERROR_NOTIFICATION),
+    actions: z.array(notificationActionSchema).max(2),
   })
   .brand('ErrorNotification');
 
@@ -74,15 +82,18 @@ export const createSuccessNotification = ({
 export const createErrorNotification = ({
   title,
   message,
+  actions = [],
 }: {
   title: NotificationInfo['title'];
   message: NotificationInfo['message'];
+  actions?: NotificationAction[];
 }) =>
   notificationSchema.parse({
     id: uuidv4(),
     type: notificationTypes.ERROR_NOTIFICATION,
     title,
     message,
+    actions,
   });
 
 export const isInfoNotification = (

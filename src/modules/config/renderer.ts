@@ -7,5 +7,6 @@ export const resolveRendererConfig = ({
   syncServiceUrl?: string;
 }): RendererConfig => ({
   primaryRichTextRepresentation: buildConfig.primaryRichTextRepresentation,
+  githubAppUrl: buildConfig.githubAppUrl,
   syncServiceUrl: syncServiceUrl ?? buildConfig.syncServiceUrl,
 });

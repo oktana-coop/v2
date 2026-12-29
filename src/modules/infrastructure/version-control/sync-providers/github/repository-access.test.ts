@@ -1,0 +1,193 @@
+// @vitest-environment node
+import * as Effect from 'effect/Effect';
+
+import { SyncProviderError, ValidationError } from '../../errors';
+import {
+  getGithubRepositoryAccess,
+  githubAppInstallations,
+  githubUserPermissions,
+} from './repository-access';
+
+const accessToken = 'ghu_bob';
+const remoteUrl = 'https://github.com/alice/paper.git';
+
+const alice = { id: 1, login: 'alice' };
+const bob = { id: 2, login: 'bob' };
+
+const repositoryPath = '/repos/alice/paper';
+const installationsPath = '/user/installations?per_page=100&page=1';
+const installationRepositoriesPath =
+  '/user/installations/7/repositories?per_page=100&page=1';
+
+const paper = { id: 10, owner: alice };
+const writablePaper = { ...paper, permissions: { push: true } };
+const readOnlyPaper = { ...paper, permissions: { push: false } };
+
+const installationOn = (account: typeof alice) => ({
+  installations: [{ id: 7, account }],
+});
+
+const stubGithubApi = (responses: Record<string, unknown>) =>
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const path = String(input).replace('https://api.github.com', '');
+
+    return path in responses
+      ? new Response(JSON.stringify(responses[path]))
+      : new Response('{"message":"Not Found"}', { status: 404 });
+  });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('getGithubRepositoryAccess', () => {
+  it('resolves write access with an installed app', async () => {
+    stubGithubApi({
+      [repositoryPath]: writablePaper,
+      [installationsPath]: installationOn(alice),
+      [installationRepositoriesPath]: { repositories: [{ id: paper.id }] },
+    });
+
+    const access = await Effect.runPromise(
+      getGithubRepositoryAccess({ accessToken, remoteUrl })
+    );
+
+    expect(access).toEqual({
+      userPermission: githubUserPermissions.WRITE,
+      appInstallation: githubAppInstallations.INSTALLED,
+    });
+  });
+
+  it('resolves write access with an installed app in a repository that is not on the first page', async () => {
+    const otherRepositories = Array.from({ length: 100 }, (_, index) => ({
+      id: 100 + index,
+    }));
+    stubGithubApi({
+      [repositoryPath]: writablePaper,
+      [installationsPath]: installationOn(alice),
+      [installationRepositoriesPath]: { repositories: otherRepositories },
+      '/user/installations/7/repositories?per_page=100&page=2': {
+        repositories: [{ id: paper.id }],
+      },
+    });
+
+    const access = await Effect.runPromise(
+      getGithubRepositoryAccess({ accessToken, remoteUrl })
+    );
+
+    expect(access).toEqual({
+      userPermission: githubUserPermissions.WRITE,
+      appInstallation: githubAppInstallations.INSTALLED,
+    });
+  });
+
+  it('resolves a missing app when the owner has not installed it on any repository', async () => {
+    stubGithubApi({
+      [repositoryPath]: writablePaper,
+      [installationsPath]: installationOn(bob),
+    });
+
+    const access = await Effect.runPromise(
+      getGithubRepositoryAccess({ accessToken, remoteUrl })
+    );
+
+    expect(access).toEqual({
+      userPermission: githubUserPermissions.WRITE,
+      appInstallation: githubAppInstallations.NOT_INSTALLED,
+    });
+  });
+
+  it('resolves a missing app when the owner has installed it only on other repositories', async () => {
+    stubGithubApi({
+      [repositoryPath]: writablePaper,
+      [installationsPath]: installationOn(alice),
+      [installationRepositoriesPath]: { repositories: [{ id: 11 }] },
+    });
+
+    const access = await Effect.runPromise(
+      getGithubRepositoryAccess({ accessToken, remoteUrl })
+    );
+
+    expect(access).toEqual({
+      userPermission: githubUserPermissions.WRITE,
+      appInstallation: githubAppInstallations.NOT_INSTALLED,
+    });
+  });
+
+  it('resolves read access in a repository the user cannot write to', async () => {
+    stubGithubApi({ [repositoryPath]: readOnlyPaper });
+
+    const access = await Effect.runPromise(
+      getGithubRepositoryAccess({ accessToken, remoteUrl })
+    );
+
+    expect(access).toEqual({
+      userPermission: githubUserPermissions.READ,
+      appInstallation: githubAppInstallations.UNKNOWN,
+    });
+  });
+
+  it('returns unknown access when GitHub leaves out the permissions', async () => {
+    stubGithubApi({ [repositoryPath]: paper });
+
+    const access = await Effect.runPromise(
+      getGithubRepositoryAccess({ accessToken, remoteUrl })
+    );
+
+    expect(access).toEqual({
+      userPermission: githubUserPermissions.UNKNOWN,
+      appInstallation: githubAppInstallations.UNKNOWN,
+    });
+  });
+
+  it("resolves a missing app in the user's own hidden repository, whatever the case of the username", async () => {
+    stubGithubApi({ '/user': { login: 'Alice' } });
+
+    const access = await Effect.runPromise(
+      getGithubRepositoryAccess({ accessToken, remoteUrl })
+    );
+
+    expect(access).toEqual({
+      userPermission: githubUserPermissions.WRITE,
+      appInstallation: githubAppInstallations.NOT_INSTALLED,
+    });
+  });
+
+  it("returns unknown access in someone else's hidden repository", async () => {
+    stubGithubApi({ '/user': bob });
+
+    const access = await Effect.runPromise(
+      getGithubRepositoryAccess({ accessToken, remoteUrl })
+    );
+
+    expect(access).toEqual({
+      userPermission: githubUserPermissions.UNKNOWN,
+      appInstallation: githubAppInstallations.UNKNOWN,
+    });
+  });
+
+  it('fails with a sync provider error when GitHub refuses the request', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('{"message":"Bad credentials"}', { status: 401 })
+    );
+
+    const failure = await Effect.runPromise(
+      Effect.flip(getGithubRepositoryAccess({ accessToken, remoteUrl }))
+    );
+
+    expect(failure).toBeInstanceOf(SyncProviderError);
+  });
+
+  it('fails with a validation error for a remote on another host', async () => {
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        getGithubRepositoryAccess({
+          accessToken,
+          remoteUrl: 'https://git.example.com/alice/paper.git',
+        })
+      )
+    );
+
+    expect(failure).toBeInstanceOf(ValidationError);
+  });
+});

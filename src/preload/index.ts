@@ -362,6 +362,11 @@ contextBridge.exposeInMainWorld('versionControlSyncProvidersAPI', {
     ipcRenderer.invoke(
       'version-control-sync-providers:get-github-user-repositories'
     ),
+  getGithubRepositoryAccess: (remoteUrl) =>
+    ipcRenderer.invoke(
+      'version-control-sync-providers:get-github-repository-access',
+      remoteUrl
+    ),
 } as VersionControlSyncProvidersAPI);
 
 contextBridge.exposeInMainWorld('wasmAPI', {

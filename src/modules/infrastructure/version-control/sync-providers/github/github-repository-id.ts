@@ -13,19 +13,19 @@ export type DecomposedGithubRepositoryId = {
 
 const GITHUB_SSH_HOST = 'github.com';
 
-const githubFullNameSchema = z.string().regex(/^[\w-]+\/[\w.-]+$/);
+const githubRepositoryIdSchema = z.string().regex(/^[\w-]+\/[\w.-]+$/);
 
-export const parseGithubFullNameEffect = (
+export const parseGithubRepositoryIdEffect = (
   input: string
 ): Effect.Effect<DecomposedGithubRepositoryId, ValidationError, never> =>
   pipe(
     Effect.try({
-      try: () => githubFullNameSchema.parse(input),
+      try: () => githubRepositoryIdSchema.parse(input),
       catch: () =>
-        new ValidationError(`Invalid GitHub repository name: ${input}`),
+        new ValidationError(`Invalid GitHub repository ID: ${input}`),
     }),
-    Effect.map((fullName) => {
-      const [owner, name] = fullName.split('/');
+    Effect.map((repositoryId) => {
+      const [owner, name] = repositoryId.split('/');
 
       return { owner, name };
     })
@@ -34,7 +34,7 @@ export const parseGithubFullNameEffect = (
 const parseUrlPathEffect = (
   path: string
 ): Effect.Effect<DecomposedGithubRepositoryId, ValidationError, never> =>
-  parseGithubFullNameEffect(
+  parseGithubRepositoryIdEffect(
     path
       .replace(/^\//, '')
       .replace(/\/$/, '')
@@ -75,11 +75,12 @@ export const parseGithubUrlEffect = (
     Effect.orElse(() => parseGithubHttpsUrlEffect(url))
   );
 
-export const getGithubFullName = ({
+export const buildGithubRepositoryId = ({
   owner,
   name,
 }: DecomposedGithubRepositoryId): string => `${owner}/${name}`;
 
-export const getGithubHttpsUrl = (
-  repositoryId: DecomposedGithubRepositoryId
-): string => `${GITHUB_ORIGIN}/${getGithubFullName(repositoryId)}.git`;
+export const buildGithubHttpsUrl = (
+  decomposedRepositoryId: DecomposedGithubRepositoryId
+): string =>
+  `${GITHUB_ORIGIN}/${buildGithubRepositoryId(decomposedRepositoryId)}.git`;

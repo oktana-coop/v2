@@ -3,11 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import * as Effect from 'effect/Effect';
+import { type HttpClient } from 'isomorphic-git';
 import http from 'isomorphic-git/http/node';
 
 import {
   NotFoundError,
   RepositoryError,
+  SyncProviderArtifactNotFoundError,
+  SyncProviderAuthenticationError,
+  SyncProviderAuthorizationError,
   UnsupportedRemoteProtocolError,
 } from '../../errors';
 import {
@@ -934,4 +938,121 @@ describe('findRemoteByName', () => {
 
     expect(failure).toBeInstanceOf(NotFoundError);
   });
+});
+
+describe('when the remote refuses access', () => {
+  const urlWithCredentials = 'https://alice:token@github.com/alice/paper.git';
+
+  const createRefusingHttpClient = ({
+    statusCode,
+    reason,
+  }: {
+    statusCode: number;
+    reason: string;
+  }): HttpClient => ({
+    request: async ({ url, method = 'GET' }) => ({
+      url,
+      method,
+      statusCode,
+      statusMessage: '',
+      headers: {},
+      body: (async function* () {
+        yield new TextEncoder().encode(reason);
+      })(),
+    }),
+  });
+
+  it.each([
+    {
+      statusCode: 401,
+      reason: 'Invalid username or token.',
+      ErrorClass: SyncProviderAuthenticationError,
+      data: { url: 'https://github.com/alice/paper.git' },
+    },
+    {
+      statusCode: 403,
+      reason: 'Permission to alice/paper.git denied to bob.',
+      ErrorClass: SyncProviderAuthorizationError,
+      data: {
+        url: 'https://github.com/alice/paper.git',
+        reason: 'Permission to alice/paper.git denied to bob.',
+      },
+    },
+    {
+      statusCode: 404,
+      reason: 'Repository not found.',
+      ErrorClass: SyncProviderArtifactNotFoundError,
+      data: { url: 'https://github.com/alice/paper.git' },
+    },
+  ])(
+    'a push and a pull fail with an error that has the URL without credentials when the remote answers $statusCode',
+    async ({ statusCode, reason, ErrorClass, data }) => {
+      const dir = initRepository();
+      runGitCommand({
+        args: ['remote', 'add', remoteName, urlWithCredentials],
+        cwd: dir,
+      });
+      await commitParagraph({
+        dir,
+        paragraph: 'We study how people write together.',
+      });
+      const args = {
+        isoGitFs: fs,
+        isoGitHttp: createRefusingHttpClient({ statusCode, reason }),
+        dir,
+        remoteName,
+        findHttpAuthorization: findNoHttpAuthorization,
+      };
+
+      const pushFailure = await Effect.runPromise(
+        Effect.flip(pushToRemote(args))
+      );
+      const pullFailure = await Effect.runPromise(
+        Effect.flip(pullFromRemote(args))
+      );
+
+      expect(pushFailure).toBeInstanceOf(ErrorClass);
+      expect(pushFailure).toMatchObject({ data });
+      expect(pullFailure).toBeInstanceOf(ErrorClass);
+      expect(pullFailure).toMatchObject({ data });
+    }
+  );
+
+  it.each([
+    ['there is no login', findNoHttpAuthorization],
+    ['the login is rejected', findBasicHttpAuthorization('ghu_expired')],
+  ])(
+    'a push and a pull fail with an authentication error when %s',
+    async (_, findHttpAuthorization) => {
+      const dir = initRepository();
+      runGitCommand({
+        args: ['remote', 'add', remoteName, remoteUrl],
+        cwd: dir,
+      });
+      await commitParagraph({
+        dir,
+        paragraph: 'We study how people write together.',
+      });
+      const args = {
+        isoGitFs: fs,
+        isoGitHttp: createRefusingHttpClient({
+          statusCode: 401,
+          reason: 'Invalid username or token.',
+        }),
+        dir,
+        remoteName,
+        findHttpAuthorization,
+      };
+
+      const pushFailure = await Effect.runPromise(
+        Effect.flip(pushToRemote(args))
+      );
+      const pullFailure = await Effect.runPromise(
+        Effect.flip(pullFromRemote(args))
+      );
+
+      expect(pushFailure).toBeInstanceOf(SyncProviderAuthenticationError);
+      expect(pullFailure).toBeInstanceOf(SyncProviderAuthenticationError);
+    }
+  );
 });

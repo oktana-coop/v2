@@ -7,6 +7,9 @@ import { type FindHttpAuthorization } from '../../../../auth';
 import {
   NotFoundError,
   RepositoryError,
+  SyncProviderArtifactNotFoundError,
+  SyncProviderAuthenticationError,
+  SyncProviderAuthorizationError,
   UnsupportedRemoteProtocolError,
   VersionControlNotFoundErrorTag,
   VersionControlValidationErrorTag,
@@ -15,9 +18,10 @@ import {
   getRemoteProtocol,
   parseSshUrlEffect,
   remoteProtocols,
+  removeCredentialsFromRemoteUrl,
 } from '../../models';
 import { findSyncProviderHttpsUrl } from '../../sync-providers';
-import { authCallback, NO_CORS_PROXY } from '../auth';
+import { isoGitAuthCallback, NO_CORS_PROXY } from '../auth';
 import { IsoGitDeps } from '../types';
 
 type ValidateRemoteConnectivityAndAuthArgs = Pick<IsoGitDeps, 'isoGitHttp'> & {
@@ -39,7 +43,7 @@ const validateRemoteConnectivityAndAuth = ({
       git.getRemoteInfo({
         http: isoGitHttp,
         url,
-        onAuth: authCallback(findHttpAuthorization),
+        onAuth: isoGitAuthCallback(findHttpAuthorization),
       }),
     catch: mapErrorTo(
       RepositoryError,
@@ -190,6 +194,42 @@ const toIsoGitUrl = (
   }
 };
 
+const mapRemoteOperationError =
+  ({
+    remoteUrl,
+    fallbackMessage,
+  }: {
+    remoteUrl: string;
+    fallbackMessage: string;
+  }) =>
+  (
+    error: unknown
+  ):
+    | RepositoryError
+    | SyncProviderAuthenticationError
+    | SyncProviderAuthorizationError
+    | SyncProviderArtifactNotFoundError => {
+    if (error instanceof git.Errors.HttpError) {
+      const url = removeCredentialsFromRemoteUrl(remoteUrl);
+
+      switch (error.data.statusCode) {
+        case 401:
+          return new SyncProviderAuthenticationError(error.message, { url });
+        case 403:
+          return new SyncProviderAuthorizationError(error.message, {
+            url,
+            reason: error.data.response?.trim() || null,
+          });
+        case 404:
+          return new SyncProviderArtifactNotFoundError(error.message, {
+            url,
+          });
+      }
+    }
+
+    return mapErrorTo(RepositoryError, fallbackMessage)(error);
+  };
+
 export type PushToRemoteArgs = IsoGitDeps & {
   remoteName: string;
   findHttpAuthorization: FindHttpAuthorization;
@@ -203,7 +243,11 @@ export const pushToRemote = ({
   findHttpAuthorization,
 }: PushToRemoteArgs): Effect.Effect<
   void,
-  RepositoryError | UnsupportedRemoteProtocolError,
+  | RepositoryError
+  | UnsupportedRemoteProtocolError
+  | SyncProviderAuthenticationError
+  | SyncProviderAuthorizationError
+  | SyncProviderArtifactNotFoundError,
   never
 > =>
   pipe(
@@ -219,12 +263,12 @@ export const pushToRemote = ({
             remote: remoteName,
             url,
             corsProxy: NO_CORS_PROXY,
-            onAuth: authCallback(findHttpAuthorization),
+            onAuth: isoGitAuthCallback(findHttpAuthorization),
           }),
-        catch: mapErrorTo(
-          RepositoryError,
-          'Error in pushing to remote git repo'
-        ),
+        catch: mapRemoteOperationError({
+          remoteUrl: url,
+          fallbackMessage: 'Error in pushing to remote git repo',
+        }),
       })
     )
   );
@@ -242,7 +286,11 @@ export const pullFromRemote = ({
   findHttpAuthorization,
 }: PullFromRemoteArgs): Effect.Effect<
   void,
-  RepositoryError | UnsupportedRemoteProtocolError,
+  | RepositoryError
+  | UnsupportedRemoteProtocolError
+  | SyncProviderAuthenticationError
+  | SyncProviderAuthorizationError
+  | SyncProviderArtifactNotFoundError,
   never
 > =>
   pipe(
@@ -258,12 +306,12 @@ export const pullFromRemote = ({
             remote: remoteName,
             url,
             corsProxy: NO_CORS_PROXY,
-            onAuth: authCallback(findHttpAuthorization),
+            onAuth: isoGitAuthCallback(findHttpAuthorization),
           }),
-        catch: mapErrorTo(
-          RepositoryError,
-          'Error in pulling from remote git repo'
-        ),
+        catch: mapRemoteOperationError({
+          remoteUrl: url,
+          fallbackMessage: 'Error in pulling from remote git repo',
+        }),
       })
     )
   );

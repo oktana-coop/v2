@@ -8,7 +8,7 @@ import * as Schedule from 'effect/Schedule';
 
 import { buildConfig } from '../../../../modules/config';
 import { mapErrorTo } from '../../../../utils/errors';
-import { GITHUB_ORIGIN } from '../../constants/github';
+import { GITHUB_API_ORIGIN, GITHUB_ORIGIN } from '../../constants/github';
 import {
   DataIntegrityError,
   NotFoundError,
@@ -24,10 +24,10 @@ import { EncryptedStore } from '../../ports/encrypted-store';
 
 type UserResponse = Endpoints['GET /user']['response']['data'];
 
-const DEVICE_CODE_URL = 'https://github.com/login/device/code';
-const ACCESS_TOKEN_URL = 'https://github.com/login/oauth/access_token';
+const DEVICE_CODE_URL = `${GITHUB_ORIGIN}/login/device/code`;
+const ACCESS_TOKEN_URL = `${GITHUB_ORIGIN}/login/oauth/access_token`;
 const ACCESS_TOKEN_GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:device_code';
-const USER_URL = 'https://api.github.com/user';
+const USER_URL = `${GITHUB_API_ORIGIN}/user`;
 // As instructed in GitHub docs:
 // https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app#using-the-device-flow-to-generate-a-user-access-token
 const SLOW_DOWN_INTERVAL_INCREASE_SECONDS = 5;

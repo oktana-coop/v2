@@ -24,6 +24,7 @@ import {
 import { type Filesystem as FilesystemAPI } from './src/modules/infrastructure/filesystem';
 import {
   GithubDeviceFlowVerificationInfo,
+  type GithubRepositoryAccess,
   type GithubRepositoryInfo,
   type ResolvedArtifactId,
 } from './src/modules/infrastructure/version-control';
@@ -134,6 +135,9 @@ export type ProjectStorePromiseAPI = PromisifyEffects<
 
 export type VersionControlSyncProvidersAPI = {
   getGithubUserRepositories: () => Promise<GithubRepositoryInfo[]>;
+  getGithubRepositoryAccess: (
+    remoteUrl: string
+  ) => Promise<GithubRepositoryAccess>;
 };
 
 export { type RendererConfig } from './src/modules/config/browser';

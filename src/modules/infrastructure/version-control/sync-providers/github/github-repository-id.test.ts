@@ -3,9 +3,9 @@ import * as Effect from 'effect/Effect';
 
 import { ValidationError } from '../../errors';
 import {
-  getGithubFullName,
-  getGithubHttpsUrl,
-  parseGithubFullNameEffect,
+  buildGithubHttpsUrl,
+  buildGithubRepositoryId,
+  parseGithubRepositoryIdEffect,
   parseGithubUrlEffect,
 } from './index';
 
@@ -22,9 +22,9 @@ describe('parseGithubUrlEffect', () => {
     'https://alice:token@github.com/alice/paper.git',
     'https://GitHub.com/alice/paper.git',
   ])('gives the owner and the name in %s', (url) => {
-    const repositoryId = Effect.runSync(parseGithubUrlEffect(url));
+    const decomposedRepositoryId = Effect.runSync(parseGithubUrlEffect(url));
 
-    expect(repositoryId).toEqual({ owner: 'alice', name: 'paper' });
+    expect(decomposedRepositoryId).toEqual({ owner: 'alice', name: 'paper' });
   });
 
   it.each([
@@ -53,15 +53,17 @@ describe('parseGithubUrlEffect', () => {
   });
 });
 
-describe('parseGithubFullNameEffect', () => {
+describe('parseGithubRepositoryIdEffect', () => {
   it.each([
     ['alice/paper', { owner: 'alice', name: 'paper' }],
     ['alice-lab/paper.v2', { owner: 'alice-lab', name: 'paper.v2' }],
     ['alice_lab/my_paper', { owner: 'alice_lab', name: 'my_paper' }],
-  ])('gives the owner and the name of %s', (fullName, expected) => {
-    const repositoryId = Effect.runSync(parseGithubFullNameEffect(fullName));
+  ])('gives the owner and the name of %s', (repositoryId, expected) => {
+    const decomposedRepositoryId = Effect.runSync(
+      parseGithubRepositoryIdEffect(repositoryId)
+    );
 
-    expect(repositoryId).toEqual(expected);
+    expect(decomposedRepositoryId).toEqual(expected);
   });
 
   it.each([
@@ -71,26 +73,29 @@ describe('parseGithubFullNameEffect', () => {
     'alice/',
     'alice/paper/issues',
     'alice/my paper',
-  ])('fails with a validation error for %j', (fullName) => {
+  ])('fails with a validation error for %j', (repositoryId) => {
     const failure = Effect.runSync(
-      Effect.flip(parseGithubFullNameEffect(fullName))
+      Effect.flip(parseGithubRepositoryIdEffect(repositoryId))
     );
 
     expect(failure).toBeInstanceOf(ValidationError);
   });
 });
 
-describe('getGithubFullName', () => {
+describe('buildGithubRepositoryId', () => {
   it('gives the owner and the name', () => {
-    const fullName = getGithubFullName({ owner: 'alice', name: 'paper' });
+    const repositoryId = buildGithubRepositoryId({
+      owner: 'alice',
+      name: 'paper',
+    });
 
-    expect(fullName).toBe('alice/paper');
+    expect(repositoryId).toBe('alice/paper');
   });
 });
 
-describe('getGithubHttpsUrl', () => {
+describe('buildGithubHttpsUrl', () => {
   it('gives the URL Git reads the repository from', () => {
-    const url = getGithubHttpsUrl({ owner: 'alice', name: 'paper' });
+    const url = buildGithubHttpsUrl({ owner: 'alice', name: 'paper' });
 
     expect(url).toBe('https://github.com/alice/paper.git');
   });

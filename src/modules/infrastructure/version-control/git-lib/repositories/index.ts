@@ -5,7 +5,7 @@ import path from 'path';
 import { mapErrorTo } from '../../../../../utils/errors';
 import { type FindHttpAuthorization } from '../../../../auth';
 import { RepositoryError } from '../../errors';
-import { authCallback, NO_CORS_PROXY } from '../auth';
+import { isoGitAuthCallback, NO_CORS_PROXY } from '../auth';
 import { pathExists } from '../fs-utils';
 import { IsoGitDeps } from '../types';
 
@@ -37,7 +37,7 @@ export const cloneRepository = ({
         dir,
         url,
         corsProxy: NO_CORS_PROXY,
-        onAuth: authCallback(findHttpAuthorization),
+        onAuth: isoGitAuthCallback(findHttpAuthorization),
       }),
     catch: mapErrorTo(RepositoryError, 'Error in cloning git repo'),
   });

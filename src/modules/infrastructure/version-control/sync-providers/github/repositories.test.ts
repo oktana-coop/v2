@@ -2,7 +2,7 @@
 import * as Effect from 'effect/Effect';
 
 import { SyncProviderError } from '../../errors';
-import { getGithubUserRepositories } from './index';
+import { getGithubUserRepositories } from './repositories';
 
 const json = (body: unknown, init: ResponseInit = {}) =>
   new Response(JSON.stringify(body), {

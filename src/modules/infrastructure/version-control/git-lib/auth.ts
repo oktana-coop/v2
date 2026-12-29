@@ -3,8 +3,11 @@ import { pipe } from 'effect/Function';
 import { type AuthCallback, type GitAuth } from 'isomorphic-git';
 
 import {
+  AuthDataIntegrityErrorTag,
+  AuthNotFoundErrorTag,
   type FindHttpAuthorization,
   type HttpAuthorization,
+  SyncProviderAuthErrorTag,
 } from '../../../auth';
 
 // `http.corsProxy` in a project's Git config is meant for Git in the browser.
@@ -26,7 +29,18 @@ const toGitAuth = (authorization: HttpAuthorization): GitAuth => {
   }
 };
 
-export const authCallback =
+export const isoGitAuthCallback =
   (findHttpAuthorization: FindHttpAuthorization): AuthCallback =>
   (url) =>
-    Effect.runPromise(pipe(findHttpAuthorization(url), Effect.map(toGitAuth)));
+    Effect.runPromise(
+      pipe(
+        findHttpAuthorization(url),
+        Effect.map(toGitAuth),
+        // Returning nothing tells isomorphic-git that there is no login.
+        Effect.catchTags({
+          [AuthNotFoundErrorTag]: () => Effect.void,
+          [AuthDataIntegrityErrorTag]: () => Effect.void,
+          [SyncProviderAuthErrorTag]: () => Effect.void,
+        })
+      )
+    );

@@ -75,3 +75,39 @@ export class UnsupportedRemoteProtocolError extends Cause.YieldableError {
     this.data = data;
   }
 }
+
+export const VersionControlSyncProviderAuthenticationErrorTag =
+  'VersionControlSyncProviderAuthenticationError';
+export class SyncProviderAuthenticationError extends Cause.YieldableError {
+  readonly _tag = VersionControlSyncProviderAuthenticationErrorTag;
+  readonly data;
+
+  constructor(message: string, data: { url: string }) {
+    super(message);
+    this.data = data;
+  }
+}
+
+export const VersionControlSyncProviderAuthorizationErrorTag =
+  'VersionControlSyncProviderAuthorizationError';
+export class SyncProviderAuthorizationError extends Cause.YieldableError {
+  readonly _tag = VersionControlSyncProviderAuthorizationErrorTag;
+  readonly data;
+
+  constructor(message: string, data: { url: string; reason: string | null }) {
+    super(message);
+    this.data = data;
+  }
+}
+
+export const VersionControlSyncProviderArtifactNotFoundErrorTag =
+  'VersionControlSyncProviderArtifactNotFoundError';
+export class SyncProviderArtifactNotFoundError extends Cause.YieldableError {
+  readonly _tag = VersionControlSyncProviderArtifactNotFoundErrorTag;
+  readonly data;
+
+  constructor(message: string, data: { url: string }) {
+    super(message);
+    this.data = data;
+  }
+}

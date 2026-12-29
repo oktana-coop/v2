@@ -118,6 +118,7 @@ jobs:
           NODE_OPTIONS: '--max-old-space-size=4096'
           VITE_PRIMARY_RICH_TEXT_REPRESENTATION: 'MARKDOWN'
           VITE_GITHUB_APP_CLIENT_ID: 'Iv23lin5DIAsGGXyb2XO'
+          VITE_GITHUB_APP_URL: 'https://github.com/apps/v2-editor'
       - name: Package Electron app
         run: pnpm run package
         env:

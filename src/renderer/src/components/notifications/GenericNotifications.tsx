@@ -9,6 +9,7 @@ import {
   type SuccessNotification as SuccessNotificationType,
 } from '../../../../modules/infrastructure/notifications/browser';
 import { CheckIcon, ErrorIcon, InfoIcon } from '../icons';
+import { NotificationWithActions } from './NotificationWithActions';
 import { SimpleNotification } from './SimpleNotification';
 
 const InfoNotification = ({
@@ -50,17 +51,31 @@ const ErrorNotification = ({
 }: {
   notification: ErrorNotificationType;
   onClose: () => void;
-}) => (
-  <SimpleNotification
-    show={true}
-    onClose={onClose}
-    icon={ErrorIcon}
-    iconClasses="text-red-400"
-    title={notification.title}
-    message={notification.message}
-    testId="error-notification"
-  />
-);
+}) => {
+  const [mainAction, secondaryAction] = notification.actions;
+
+  const props = {
+    show: true,
+    onClose,
+    icon: ErrorIcon,
+    iconClasses: 'text-red-400',
+    title: notification.title,
+    message: notification.message,
+    testId: 'error-notification',
+  };
+
+  return mainAction ? (
+    <NotificationWithActions
+      {...props}
+      mainActionLabel={mainAction.label}
+      onMainActionClick={mainAction.run}
+      secondaryActionLabel={secondaryAction?.label}
+      onSecondaryActionClick={secondaryAction?.run}
+    />
+  ) : (
+    <SimpleNotification {...props} />
+  );
+};
 
 export const GenericNotifications = () => {
   const { notifications, dismissNotification } =

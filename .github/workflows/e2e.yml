@@ -55,6 +55,7 @@ jobs:
           NODE_OPTIONS: '--max-old-space-size=4096'
           VITE_PRIMARY_RICH_TEXT_REPRESENTATION: 'MARKDOWN'
           VITE_GITHUB_APP_CLIENT_ID: 'Iv23lin5DIAsGGXyb2XO'
+          VITE_GITHUB_APP_URL: 'https://github.com/apps/v2-editor'
       # Linux has no display server in CI, so xvfb-run provides a virtual framebuffer.
       # Other operating systems (Windows, macOS) can run Playwright directly.
       - name: Run E2E tests (Linux)

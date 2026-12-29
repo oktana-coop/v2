@@ -66,7 +66,10 @@ import {
   type DirectoryWatcher,
   Filesystem,
 } from '../../modules/infrastructure/filesystem';
-import { getGithubUserRepositories } from '../../modules/infrastructure/version-control';
+import {
+  getGithubRepositoryAccess,
+  getGithubUserRepositories,
+} from '../../modules/infrastructure/version-control';
 import {
   getProjectStore,
   setProjectStore,
@@ -782,7 +785,22 @@ const registerVersionControlSyncProvidersEvents = ({
       Effect.runPromise(
         pipe(
           getValidGithubAccessToken({ encryptedStore })(),
-          Effect.flatMap((userToken) => getGithubUserRepositories(userToken))
+          Effect.flatMap((accessToken) =>
+            getGithubUserRepositories(accessToken)
+          )
+        )
+      )
+  );
+
+  ipcMain.handle(
+    'version-control-sync-providers:get-github-repository-access',
+    async (_, remoteUrl: string) =>
+      Effect.runPromise(
+        pipe(
+          getValidGithubAccessToken({ encryptedStore })(),
+          Effect.flatMap((accessToken) =>
+            getGithubRepositoryAccess({ accessToken, remoteUrl })
+          )
         )
       )
   );

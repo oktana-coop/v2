@@ -14,8 +14,13 @@ import {
   validateAndAddRemote,
   VersionControlNotFoundErrorTag,
   VersionControlRepositoryErrorTag,
+  VersionControlSyncProviderArtifactNotFoundErrorTag,
 } from '../../../../../../modules/infrastructure/version-control';
-import { NotFoundError, RepositoryError } from '../../../errors';
+import {
+  NotFoundError,
+  RemoteProjectNotFoundError,
+  RepositoryError,
+} from '../../../errors';
 import { type ProjectStore } from '../../../ports';
 import { ensureProjectIdIsFsPath } from './project-id';
 
@@ -127,9 +132,14 @@ export const createRemoteOps = ({
             remoteName,
             findHttpAuthorization,
           }),
-          Effect.catchTag(VersionControlRepositoryErrorTag, (err) =>
-            Effect.fail(new RepositoryError(err.message))
-          )
+          Effect.catchTags({
+            [VersionControlRepositoryErrorTag]: (err) =>
+              Effect.fail(new RepositoryError(err.message)),
+            [VersionControlSyncProviderArtifactNotFoundErrorTag]: (err) =>
+              Effect.fail(
+                new RemoteProjectNotFoundError(err.message, err.data)
+              ),
+          })
         )
       )
     );
@@ -149,9 +159,14 @@ export const createRemoteOps = ({
             remoteName,
             findHttpAuthorization,
           }),
-          Effect.catchTag(VersionControlRepositoryErrorTag, (err) =>
-            Effect.fail(new RepositoryError(err.message))
-          )
+          Effect.catchTags({
+            [VersionControlRepositoryErrorTag]: (err) =>
+              Effect.fail(new RepositoryError(err.message)),
+            [VersionControlSyncProviderArtifactNotFoundErrorTag]: (err) =>
+              Effect.fail(
+                new RemoteProjectNotFoundError(err.message, err.data)
+              ),
+          })
         )
       )
     );

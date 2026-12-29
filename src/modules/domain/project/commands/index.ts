@@ -69,3 +69,9 @@ export {
   discardDocumentChanges,
   type DiscardDocumentChangesDeps,
 } from './discard-document-changes';
+export {
+  pullFromRemoteProject,
+  type PullFromRemoteProjectDeps,
+  pushToRemoteProject,
+  type PushToRemoteProjectDeps,
+} from './explicit-sync';
