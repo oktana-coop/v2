@@ -1,3 +1,4 @@
+import { withSystemClipboard } from '../../shared/clipboard-lock';
 import { expect, test } from '../../shared/fixtures';
 import {
   clearRichTextEditor,
@@ -109,16 +110,21 @@ test.describe('copies of content with ids', () => {
 
     await clickInRichTextEditor({ target: window.locator('.ProseMirror') });
     await window.keyboard.press(`${modKey}+a`);
-    await window.keyboard.press(`${modKey}+c`);
-    // Over the selection, so the caret is left at the end of the document.
-    await window.keyboard.press(`${modKey}+v`);
-    await expect
-      .poll(() => window.evaluate(() => getSelection()?.isCollapsed))
-      .toBe(true);
-    await window.keyboard.press(`${modKey}+v`);
-
     const headings = window.locator('.ProseMirror h2');
-    await expect(headings).toHaveText(['Getting started', 'Getting started']);
+
+    // From the copy until the second pasted copy shows.
+    await withSystemClipboard(async () => {
+      await window.keyboard.press(`${modKey}+c`);
+      // Over the selection, so the caret is left at the end of the document.
+      await window.keyboard.press(`${modKey}+v`);
+      await expect
+        .poll(() => window.evaluate(() => getSelection()?.isCollapsed))
+        .toBe(true);
+      await window.keyboard.press(`${modKey}+v`);
+
+      await expect(headings).toHaveText(['Getting started', 'Getting started']);
+    });
+
     await expect(headings.first()).toHaveAttribute('data-pandoc-id', 'setup');
     await expect(headings.last()).not.toHaveAttribute('data-pandoc-id');
     await expect(

@@ -39,16 +39,27 @@ const readStoredDocumentIds = (dataDir: string): string[] =>
     )
     .filter(isValidDocumentId);
 
+const findFreePort = async (): Promise<number> => {
+  const server = net.createServer();
+  // Port 0 asks the system for a free port.
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const { port } = server.address() as net.AddressInfo;
+  await new Promise((resolve) => server.close(resolve));
+
+  return port;
+};
+
 // Runs automerge-repo-sync-server locally, in place of the build-configured
 // sync server. Passing the same port and data dir brings a stopped server back
 // with its documents.
 export const startSyncServer = async ({
-  port = 3630 + Math.floor(Math.random() * 1000),
+  port: portInput,
   dataDir,
 }: {
   port?: number;
   dataDir?: string;
 } = {}): Promise<SyncServer> => {
+  const port = portInput ?? (await findFreePort());
   const resolvedDataDir =
     dataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'v2-e2e-sync-'));
 

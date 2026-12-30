@@ -3,9 +3,10 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   outputDir: 'e2e-results/artifacts',
+  globalSetup: './e2e/global-setup.ts',
   timeout: 60_000,
   retries: 1,
-  // Electron's single-instance lock prevents parallel launches
+  // A run asks for more with `--workers`.
   workers: 1,
   reporter: [
     ['list'],

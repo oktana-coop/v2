@@ -26,6 +26,12 @@
     "types": ["vitest/globals", "@types/wicg-file-system-access"],
     "sourceMap": true
   },
-  "include": ["src", "./vitest.setup.ts", "./renderer.d.ts"],
+  "include": [
+    "src",
+    "e2e",
+    "./vitest.setup.ts",
+    "./playwright.config.ts",
+    "./renderer.d.ts"
+  ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
