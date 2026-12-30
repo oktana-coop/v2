@@ -36,6 +36,13 @@ test.describe('export templates', () => {
     // Preview iframe should be present
     await expect(window.locator('iframe')).toBeVisible({ timeout: 3_000 });
 
+    // The preview should show the sample content
+    await expect(
+      window
+        .frameLocator('iframe')
+        .getByRole('heading', { name: 'Template Preview' })
+    ).toBeVisible({ timeout: 10_000 });
+
     // Style controls panel should show section headings and expansion panels
     await expect(
       window.getByRole('heading', { name: 'Page Setup' })
