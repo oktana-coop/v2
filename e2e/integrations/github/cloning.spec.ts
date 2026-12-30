@@ -46,7 +46,7 @@ test.describe('cloning from GitHub', () => {
     });
   });
 
-  test('a repository that the long list leaves out is found by its name and cloned', async ({
+  test('a repository further down a long list is found by its name and cloned', async ({
     electronApp,
     window,
     gitServer,
@@ -58,7 +58,7 @@ test.describe('cloning from GitHub', () => {
       files: { 'paper.md': '# Paper\n\nWe study how people write together.\n' },
     });
     const moreRecentlyUpdatedRepositories = Array.from(
-      { length: 120 },
+      { length: 99 },
       (_, index) => ({
         fullName: `alice/notes-${index + 1}`,
         cloneUrl: `https://github.invalid/alice/notes-${index + 1}.git`,

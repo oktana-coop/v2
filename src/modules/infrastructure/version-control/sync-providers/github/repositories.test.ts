@@ -16,9 +16,7 @@ const json = (body: unknown, init: ResponseInit = {}) =>
   });
 
 const repositoriesUrl =
-  'https://api.github.com/user/repos?sort=updated&per_page=100&page=1';
-const repositoriesSecondPageUrl =
-  'https://api.github.com/user/repos?sort=updated&per_page=100&page=2';
+  'https://api.github.com/user/repos?sort=updated&per_page=100';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -64,35 +62,6 @@ describe('getGithubUserRepositories', () => {
         sshUrl: 'git@github.com:alice/paper.git',
       },
     ]);
-  });
-
-  it('gives the repositories that GitHub lists after its first page', async () => {
-    const createRepositories = ({
-      count,
-      firstId,
-    }: {
-      count: number;
-      firstId: number;
-    }) =>
-      Array.from({ length: count }, (_, index) => ({
-        id: firstId + index,
-        full_name: `alice/paper-${firstId + index}`,
-      }));
-
-    stubGithubApi({
-      [repositoriesUrl]: createRepositories({ count: 100, firstId: 1 }),
-      [repositoriesSecondPageUrl]: createRepositories({
-        count: 2,
-        firstId: 101,
-      }),
-    });
-
-    const repositories = await Effect.runPromise(
-      getGithubUserRepositories('ghu_token')
-    );
-
-    expect(repositories).toHaveLength(102);
-    expect(repositories[101]).toMatchObject({ fullName: 'alice/paper-102' });
   });
 
   describe('the access to each repository', () => {

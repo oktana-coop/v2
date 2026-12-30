@@ -2,9 +2,12 @@ import type { Endpoints } from '@octokit/types';
 import * as Effect from 'effect/Effect';
 import { pipe } from 'effect/Function';
 
-import { SyncProviderError } from '../../errors';
+import {
+  SyncProviderError,
+  VersionControlNotFoundErrorTag,
+} from '../../errors';
 import { type Branch } from '../../models';
-import { getItemsFromAllPages } from './api';
+import { getFromGithubApi } from './api';
 import {
   addAccessToGithubRepositories,
   type GithubRepositoryAccess,
@@ -27,13 +30,14 @@ export const getGithubUserRepositories = (
   accessToken: string
 ): Effect.Effect<GithubRepositoryInfo[], SyncProviderError, never> =>
   pipe(
-    getItemsFromAllPages({
+    getFromGithubApi<GetRepositoriesResponse>({
       path: '/user/repos',
-      queryParameters: { sort: 'updated' },
+      queryParameters: { sort: 'updated', per_page: '100' },
       accessToken,
-      extractItemsFromPage: (repositories: GetRepositoriesResponse) =>
-        repositories,
     }),
+    Effect.catchTag(VersionControlNotFoundErrorTag, (err) =>
+      Effect.fail(new SyncProviderError(err.message))
+    ),
     Effect.flatMap((repos) =>
       addAccessToGithubRepositories({ accessToken, repositories: repos })
     ),
