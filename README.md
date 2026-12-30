@@ -51,6 +51,16 @@ $ git lfs pull
 $ pnpm run dev
 ```
 
+#### Run from a Git Worktree
+
+To run the app from a [Git worktree](https://git-scm.com/docs/git-worktree), pass the worktree's folder or branch name:
+
+```sh
+$ pnpm run dev:worktree my-branch
+```
+
+This copies the environment files into the worktree if they are missing, installs its dependencies, and then runs the app from it. `dev` and `dev:worktree` can't run at the same time.
+
 ### VSCode Debugging
 
 See [docs/vscode-debugging.md](docs/vscode-debugging.md) for attaching breakpoints to the main process.
