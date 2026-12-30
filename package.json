@@ -43,6 +43,7 @@
     "test:e2e:headless": "pnpm run build:e2e && cross-env HEADLESS=true playwright test",
     "test:e2e:only": "playwright test",
     "test:e2e:only:headless": "cross-env HEADLESS=true playwright test",
+    "test:e2e:parallel": "pnpm run build:e2e && cross-env HEADLESS=true playwright test --workers=4",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --headed --debug",
     "test:e2e:report": "playwright show-report e2e-results/html"

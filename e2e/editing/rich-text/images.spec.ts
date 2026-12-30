@@ -3,6 +3,7 @@ import * as path from 'node:path';
 
 import { type Page } from '@playwright/test';
 
+import { withSystemClipboard } from '../../shared/clipboard-lock';
 import { expect, test } from '../../shared/fixtures';
 import {
   clearRichTextEditor,
@@ -280,17 +281,23 @@ test.describe('figure caption', () => {
 
     await figures.locator(figureImage).click();
     await expectNodeToBeSelected({ node: figures });
-    await window.keyboard.press(`${modKey}+c`);
-    // The empty paragraph the editor keeps below a figure that ends the document.
-    await clickInRichTextEditor({
-      target: window.locator('.ProseMirror figure + p'),
-    });
-    await window.keyboard.press(`${modKey}+v`);
 
-    await expect(figures.locator('figcaption')).toHaveText([
-      'a caption',
-      'a caption',
-    ]);
+    // From the copy until the pasted figure shows.
+    await withSystemClipboard(async () => {
+      await window.keyboard.press(`${modKey}+c`);
+      // The empty paragraph the editor keeps below a figure that ends
+      // the document.
+      await clickInRichTextEditor({
+        target: window.locator('.ProseMirror figure + p'),
+      });
+      await window.keyboard.press(`${modKey}+v`);
+
+      await expect(figures.locator('figcaption')).toHaveText([
+        'a caption',
+        'a caption',
+      ]);
+    });
+
     await expect(figures.locator(figureImage)).toHaveCount(2);
   });
 });

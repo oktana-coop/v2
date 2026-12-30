@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
+import { withSystemClipboard } from '../shared/clipboard-lock';
 import { expect, test } from '../shared/fixtures';
 import {
   clearClipboard,
@@ -22,16 +23,21 @@ test.describe('copy as markdown', () => {
       folderPath: testProjectDir,
     });
     await openHelloMd({ window });
-    await clearClipboard({ electronApp });
 
-    await runPaletteAction({ window, actionName: 'Copy as Markdown' });
+    // From clearing the clipboard until reading what was copied.
+    const clipboardText = await withSystemClipboard(async () => {
+      await clearClipboard({ electronApp });
 
-    // The success notification confirms the clipboard write completed
-    await expect(window.getByText('Copied to Clipboard')).toBeVisible({
-      timeout: 10_000,
+      await runPaletteAction({ window, actionName: 'Copy as Markdown' });
+
+      // The success notification confirms the clipboard write completed
+      await expect(window.getByText('Copied to Clipboard')).toBeVisible({
+        timeout: 10_000,
+      });
+
+      return readClipboardText({ electronApp });
     });
 
-    const clipboardText = await readClipboardText({ electronApp });
     expect(clipboardText).toContain('# Hello');
     expect(clipboardText).toContain('This is a test document.');
   });
@@ -52,19 +58,22 @@ test.describe('copy as markdown', () => {
       folderPath: testProjectDir,
     });
     await openHelloMd({ window });
-    await clearClipboard({ electronApp });
 
-    await runPaletteAction({ window, actionName: 'Copy as Markdown' });
+    // From clearing the clipboard until reading what was copied.
+    const copiedText = await withSystemClipboard(async () => {
+      await clearClipboard({ electronApp });
 
-    await expect(window.getByText('Copied to Clipboard')).toBeVisible({
-      timeout: 10_000,
+      await runPaletteAction({ window, actionName: 'Copy as Markdown' });
+
+      await expect(window.getByText('Copied to Clipboard')).toBeVisible({
+        timeout: 10_000,
+      });
+
+      return readClipboardText({ electronApp });
     });
 
     // Text on the Windows clipboard has CRLF line endings.
-    const clipboardText = (await readClipboardText({ electronApp })).replace(
-      /\r\n/g,
-      '\n'
-    );
+    const clipboardText = copiedText.replace(/\r\n/g, '\n');
     expect(clipboardText).toMatch(/^---\ntitle: Hello\ndraft: true\n---\n/);
     expect(clipboardText).toContain('# Hello');
   });

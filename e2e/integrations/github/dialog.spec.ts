@@ -1,3 +1,4 @@
+import { withSystemClipboard } from '../../shared/clipboard-lock';
 import { expect, test } from '../../shared/fixtures';
 import {
   clearClipboard,
@@ -24,7 +25,6 @@ test.describe('the GitHub sign-in dialog', () => {
       verificationUri,
     });
 
-    await clearClipboard({ electronApp });
     const readOpenedExternalLinks = await recordOpenedExternalLinks({
       electronApp,
     });
@@ -40,10 +40,14 @@ test.describe('the GitHub sign-in dialog', () => {
     });
     await expect(copyButton).toBeVisible();
 
-    await copyButton.click();
-    await expect
-      .poll(() => readClipboardText({ electronApp }), { timeout: 2_000 })
-      .toBe(userCode);
+    // From clearing the clipboard until the code is read from it.
+    await withSystemClipboard(async () => {
+      await clearClipboard({ electronApp });
+      await copyButton.click();
+      await expect
+        .poll(() => readClipboardText({ electronApp }), { timeout: 2_000 })
+        .toBe(userCode);
+    });
 
     await window.getByRole('link', { name: /Open GitHub/ }).click();
     await expect

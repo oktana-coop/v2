@@ -11,6 +11,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
+import { withSystemClipboard } from '../shared/clipboard-lock';
 import { expect, launchElectronApp } from '../shared/fixtures';
 import { openCommandPalette } from '../shared/helpers';
 import { type SyncServer } from '../shared/sync-server';
@@ -118,7 +119,14 @@ export const closeShareDialog = async ({ window }: { window: Page }) => {
 };
 
 const createShareId = async ({ window }: { window: Page }): Promise<string> => {
-  await window.getByRole('button', { name: 'Create share ID' }).click();
+  // Creating a share ID also copies it.
+  await withSystemClipboard(async () => {
+    await window.getByRole('button', { name: 'Create share ID' }).click();
+    // The button reads "Copied" once the share ID is on the clipboard.
+    await window
+      .getByRole('button', { name: 'Copied' })
+      .waitFor({ state: 'visible', timeout: 10_000 });
+  });
 
   const shown = window.getByTestId('share-id');
   await shown.waitFor({ state: 'visible', timeout: 10_000 });
