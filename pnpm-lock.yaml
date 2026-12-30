@@ -108,8 +108,8 @@ importers:
         specifier: ^3.3.1
         version: 3.3.1
       pagedjs:
-        specifier: ^0.4.3
-        version: 0.4.3
+        specifier: ^0.5.0
+        version: 0.5.0
       path-browserify:
         specifier: ^1.0.1
         version: 1.0.1
@@ -3631,8 +3631,8 @@ packages:
   package-json-from-dist@1.0.1:
     resolution: {integrity: sha512-UEZIS3/by4OC8vL3P2dTXRETpebLI2NiI5vIrjaD/5UtrkFX/tNbwjTSRAGC/+7CAo2pIcBaRgWmcBBHcsaCIw==}
 
-  pagedjs@0.4.3:
-    resolution: {integrity: sha512-YtAN9JAjsQw1142gxEjEAwXvOF5nYQuDwnQ67RW2HZDkMLI+b4RsBE37lULZa9gAr6kDAOGBOhXI4wGMoY3raw==}
+  pagedjs@0.5.0:
+    resolution: {integrity: sha512-aeSKRyJsoOcLqwariH7jq2nmRsxvOCNh5ggYbNrCwm/Xtrhq125It8Y8A3J9V92PVwBYLiK3FRyMyNwfb4BhEg==}
 
   pako@1.0.11:
     resolution: {integrity: sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw==}
@@ -8622,7 +8622,7 @@ snapshots:
 
   package-json-from-dist@1.0.1: {}
 
-  pagedjs@0.4.3:
+  pagedjs@0.5.0:
     dependencies:
       '@babel/polyfill': 7.12.1
       '@babel/runtime': 7.29.7
