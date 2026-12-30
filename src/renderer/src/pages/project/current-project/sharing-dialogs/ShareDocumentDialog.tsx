@@ -21,13 +21,18 @@ export const ShareDocumentDialog = ({
   onStopSharing,
   onCancel,
 }: ShareDocumentDialogProps) => {
-  const [copied, setCopied] = useState(false);
+  const [copiedShareId, setCopiedShareId] = useState<ShareId | null>(null);
   const [sharing, setSharing] = useState(false);
+  const copied = shareId !== null && copiedShareId === shareId;
 
   const copyLink = useCallback(async (id: ShareId) => {
     await navigator.clipboard.writeText(id);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopiedShareId(id);
+    setTimeout(
+      // Another share ID copied in the meantime keeps its own two seconds.
+      () => setCopiedShareId((current) => (current === id ? null : current)),
+      2000
+    );
   }, []);
 
   // Creating the share ID is the moment the user wants it, so copy it right away
