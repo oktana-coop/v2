@@ -8,7 +8,9 @@ export const useGithubRepositorySelection = ({
 }: {
   shouldLoadRepositories: boolean;
 }) => {
-  const [repositories, setRepositories] = useState<GithubRepositoryInfo[]>([]);
+  const [repositories, setRepositories] = useState<
+    GithubRepositoryInfo[] | null
+  >(null);
   const [selectedRepositoryName, setSelectedRepositoryName] = useState<
     string | null
   >(null);
@@ -34,11 +36,15 @@ export const useGithubRepositorySelection = ({
   }, [shouldLoadRepositories, githubUserInfo]);
 
   const selectedRepository =
-    repositories.find(({ fullName }) => fullName === selectedRepositoryName) ??
+    repositories?.find(({ fullName }) => fullName === selectedRepositoryName) ??
     null;
 
   return {
-    repositories,
+    repositories: repositories ?? [],
+    isLoadingRepositories:
+      shouldLoadRepositories &&
+      Boolean(githubUserInfo) &&
+      repositories === null,
     selectedRepository,
     selectRepository: setSelectedRepositoryName,
     clearSelectedRepository: () => setSelectedRepositoryName(null),

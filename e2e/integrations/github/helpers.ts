@@ -1,4 +1,9 @@
-import { type ElectronApplication, expect, type Page } from '@playwright/test';
+import {
+  type ElectronApplication,
+  expect,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 import {
   createRepositoryOnServer,
@@ -50,6 +55,20 @@ export const signInToGithubInSettings = async ({
   ).toBeVisible();
 };
 
+export const getGithubRepositoryInput = ({
+  window,
+}: {
+  window: Page;
+}): Locator => window.getByRole('combobox', { name: /github repository/i });
+
+export const getGithubRepositoryInputOption = ({
+  window,
+  fullName,
+}: {
+  window: Page;
+  fullName: string;
+}): Locator => window.getByRole('option', { name: fullName });
+
 export const selectGithubRepository = async ({
   window,
   fullName,
@@ -57,10 +76,8 @@ export const selectGithubRepository = async ({
   window: Page;
   fullName: string;
 }): Promise<void> => {
-  await window
-    .getByRole('button', { name: /select github repository/i })
-    .click();
-  await window.getByRole('option', { name: fullName }).click();
+  await getGithubRepositoryInput({ window }).fill(fullName);
+  await getGithubRepositoryInputOption({ window, fullName }).click();
 };
 
 export const openCloneFromGithubDialog = async ({

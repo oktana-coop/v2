@@ -11,17 +11,37 @@ import {
 
 const PAGE_SIZE = 100;
 
-export const getFromGithubApi = <Response>({
+type QueryParameters = Record<string, string>;
+
+const buildGithubApiUrl = ({
   path,
+  queryParameters,
+}: {
+  path: string;
+  queryParameters?: QueryParameters;
+}): string => {
+  const urlWithoutQuery = `${GITHUB_API_ORIGIN}${path}`;
+
+  if (!queryParameters) {
+    return urlWithoutQuery;
+  }
+
+  return `${urlWithoutQuery}?${new URLSearchParams(queryParameters)}`;
+};
+
+export const getFromGithubApi = <ResponseBody>({
+  path,
+  queryParameters,
   accessToken,
 }: {
   path: string;
+  queryParameters?: QueryParameters;
   accessToken: string;
-}): Effect.Effect<Response, SyncProviderError | NotFoundError, never> =>
+}): Effect.Effect<ResponseBody, SyncProviderError | NotFoundError, never> =>
   pipe(
     Effect.tryPromise({
       try: () =>
-        fetch(`${GITHUB_API_ORIGIN}${path}`, {
+        fetch(buildGithubApiUrl({ path, queryParameters }), {
           headers: {
             Authorization: `Bearer ${accessToken}`,
             Accept: 'application/vnd.github+json',
@@ -42,7 +62,7 @@ export const getFromGithubApi = <Response>({
     ),
     Effect.flatMap((response) =>
       Effect.tryPromise({
-        try: () => response.json() as Promise<Response>,
+        try: () => response.json() as Promise<ResponseBody>,
         catch: mapErrorTo(
           SyncProviderError,
           'Error in reading the response of the GitHub API'
@@ -51,20 +71,27 @@ export const getFromGithubApi = <Response>({
     )
   );
 
-export const getItemsFromAllPages = <Response, Item>({
+export const getItemsFromAllPages = <ResponseBody, Item>({
   path,
+  queryParameters,
   accessToken,
   extractItemsFromPage,
   page = 1,
 }: {
   path: string;
+  queryParameters?: QueryParameters;
   accessToken: string;
-  extractItemsFromPage: (response: Response) => Item[];
+  extractItemsFromPage: (responseBody: ResponseBody) => Item[];
   page?: number;
 }): Effect.Effect<Item[], SyncProviderError, never> =>
   pipe(
-    getFromGithubApi<Response>({
-      path: `${path}?per_page=${PAGE_SIZE}&page=${page}`,
+    getFromGithubApi<ResponseBody>({
+      path,
+      queryParameters: {
+        ...queryParameters,
+        per_page: String(PAGE_SIZE),
+        page: String(page),
+      },
       accessToken,
     }),
     Effect.catchTag(VersionControlNotFoundErrorTag, (err) =>
@@ -77,6 +104,7 @@ export const getItemsFromAllPages = <Response, Item>({
         : pipe(
             getItemsFromAllPages({
               path,
+              queryParameters,
               accessToken,
               extractItemsFromPage,
               page: page + 1,

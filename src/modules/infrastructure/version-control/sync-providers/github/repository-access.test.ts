@@ -15,10 +15,14 @@ const remoteUrl = 'https://github.com/alice/paper.git';
 const alice = { id: 1, login: 'alice' };
 const bob = { id: 2, login: 'bob' };
 
-const repositoryPath = '/repos/alice/paper';
-const installationsPath = '/user/installations?per_page=100&page=1';
-const installationRepositoriesPath =
-  '/user/installations/7/repositories?per_page=100&page=1';
+const userUrl = 'https://api.github.com/user';
+const repositoryUrl = 'https://api.github.com/repos/alice/paper';
+const installationsUrl =
+  'https://api.github.com/user/installations?per_page=100&page=1';
+const installationRepositoriesUrl =
+  'https://api.github.com/user/installations/7/repositories?per_page=100&page=1';
+const installationRepositoriesSecondPageUrl =
+  'https://api.github.com/user/installations/7/repositories?per_page=100&page=2';
 
 const paper = { id: 10, owner: alice };
 const writablePaper = { ...paper, permissions: { push: true } };
@@ -35,9 +39,9 @@ afterEach(() => {
 describe('getGithubRepositoryAccess', () => {
   it('resolves write access with an installed app', async () => {
     stubGithubApi({
-      [repositoryPath]: writablePaper,
-      [installationsPath]: installationOn(alice),
-      [installationRepositoriesPath]: { repositories: [{ id: paper.id }] },
+      [repositoryUrl]: writablePaper,
+      [installationsUrl]: installationOn(alice),
+      [installationRepositoriesUrl]: { repositories: [{ id: paper.id }] },
     });
 
     const access = await Effect.runPromise(
@@ -55,10 +59,10 @@ describe('getGithubRepositoryAccess', () => {
       id: 100 + index,
     }));
     stubGithubApi({
-      [repositoryPath]: writablePaper,
-      [installationsPath]: installationOn(alice),
-      [installationRepositoriesPath]: { repositories: otherRepositories },
-      '/user/installations/7/repositories?per_page=100&page=2': {
+      [repositoryUrl]: writablePaper,
+      [installationsUrl]: installationOn(alice),
+      [installationRepositoriesUrl]: { repositories: otherRepositories },
+      [installationRepositoriesSecondPageUrl]: {
         repositories: [{ id: paper.id }],
       },
     });
@@ -75,8 +79,8 @@ describe('getGithubRepositoryAccess', () => {
 
   it('resolves a missing app when the owner has not installed it on any repository', async () => {
     stubGithubApi({
-      [repositoryPath]: writablePaper,
-      [installationsPath]: installationOn(bob),
+      [repositoryUrl]: writablePaper,
+      [installationsUrl]: installationOn(bob),
     });
 
     const access = await Effect.runPromise(
@@ -91,9 +95,9 @@ describe('getGithubRepositoryAccess', () => {
 
   it('resolves a missing app when the owner has installed it only on other repositories', async () => {
     stubGithubApi({
-      [repositoryPath]: writablePaper,
-      [installationsPath]: installationOn(alice),
-      [installationRepositoriesPath]: { repositories: [{ id: 11 }] },
+      [repositoryUrl]: writablePaper,
+      [installationsUrl]: installationOn(alice),
+      [installationRepositoriesUrl]: { repositories: [{ id: 11 }] },
     });
 
     const access = await Effect.runPromise(
@@ -107,7 +111,7 @@ describe('getGithubRepositoryAccess', () => {
   });
 
   it('leaves the app unknown when its installations cannot be read', async () => {
-    stubGithubApi({ [repositoryPath]: writablePaper });
+    stubGithubApi({ [repositoryUrl]: writablePaper });
 
     const access = await Effect.runPromise(
       getGithubRepositoryAccess({ accessToken, remoteUrl })
@@ -120,7 +124,7 @@ describe('getGithubRepositoryAccess', () => {
   });
 
   it('resolves read access in a repository the user cannot write to', async () => {
-    stubGithubApi({ [repositoryPath]: readOnlyPaper });
+    stubGithubApi({ [repositoryUrl]: readOnlyPaper });
 
     const access = await Effect.runPromise(
       getGithubRepositoryAccess({ accessToken, remoteUrl })
@@ -133,18 +137,18 @@ describe('getGithubRepositoryAccess', () => {
   });
 
   it('does not read the installations of the app for a repository the user cannot write to', async () => {
-    const fetchSpy = stubGithubApi({ [repositoryPath]: readOnlyPaper });
+    const fetchSpy = stubGithubApi({ [repositoryUrl]: readOnlyPaper });
 
     await Effect.runPromise(
       getGithubRepositoryAccess({ accessToken, remoteUrl })
     );
 
     const requestedUrls = fetchSpy.mock.calls.map(([input]) => String(input));
-    expect(requestedUrls).toEqual([`https://api.github.com${repositoryPath}`]);
+    expect(requestedUrls).toEqual([repositoryUrl]);
   });
 
   it('returns unknown access when GitHub leaves out the permissions', async () => {
-    stubGithubApi({ [repositoryPath]: paper });
+    stubGithubApi({ [repositoryUrl]: paper });
 
     const access = await Effect.runPromise(
       getGithubRepositoryAccess({ accessToken, remoteUrl })
@@ -157,7 +161,7 @@ describe('getGithubRepositoryAccess', () => {
   });
 
   it("resolves a missing app in the user's own hidden repository, whatever the case of the username", async () => {
-    stubGithubApi({ '/user': { login: 'Alice' } });
+    stubGithubApi({ [userUrl]: { login: 'Alice' } });
 
     const access = await Effect.runPromise(
       getGithubRepositoryAccess({ accessToken, remoteUrl })
@@ -170,7 +174,7 @@ describe('getGithubRepositoryAccess', () => {
   });
 
   it("returns unknown access in someone else's hidden repository", async () => {
-    stubGithubApi({ '/user': bob });
+    stubGithubApi({ [userUrl]: bob });
 
     const access = await Effect.runPromise(
       getGithubRepositoryAccess({ accessToken, remoteUrl })

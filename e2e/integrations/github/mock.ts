@@ -33,8 +33,26 @@ export const installGithubMock = async ({
         (repository, index) => ({ ...repository, id: index + 1 })
       );
 
+      const githubDefaultPageSize = 30;
+      const getPage = <Item>({
+        items,
+        searchParams,
+      }: {
+        items: Item[];
+        searchParams: URLSearchParams;
+      }): Item[] => {
+        const pageSize = Number(
+          searchParams.get('per_page') ?? githubDefaultPageSize
+        );
+        const page = Number(searchParams.get('page') ?? 1);
+
+        return items.slice((page - 1) * pageSize, page * pageSize);
+      };
+
       // Keyed by address without the query, which the requests vary.
-      const responses: Record<string, unknown> = {
+      const getResponses = (
+        searchParams: URLSearchParams
+      ): Record<string, unknown> => ({
         'https://github.com/login/device/code': {
           device_code: 'fake-device-code',
           user_code: stub.userCode,
@@ -59,29 +77,35 @@ export const installGithubMock = async ({
           email: null,
           avatar_url: '',
         },
-        'https://api.github.com/user/repos': repositories.map(
-          ({ id, fullName, cloneUrl, userCanWrite = true }) => ({
-            id,
-            name: fullName.split('/')[1],
-            full_name: fullName,
-            private: true,
-            default_branch: 'main',
-            clone_url: cloneUrl,
-            ssh_url: '',
-            owner,
-            permissions: { push: userCanWrite },
-          })
-        ),
+        'https://api.github.com/user/repos': getPage({
+          items: repositories.map(
+            ({ id, fullName, cloneUrl, userCanWrite = true }) => ({
+              id,
+              name: fullName.split('/')[1],
+              full_name: fullName,
+              private: true,
+              default_branch: 'main',
+              clone_url: cloneUrl,
+              ssh_url: '',
+              owner,
+              permissions: { push: userCanWrite },
+            })
+          ),
+          searchParams,
+        }),
         'https://api.github.com/user/installations': {
           installations: [{ id: appInstallationId, account: owner }],
         },
         [`https://api.github.com/user/installations/${appInstallationId}/repositories`]:
           {
-            repositories: repositories
-              .filter(({ appInstalled = true }) => appInstalled)
-              .map(({ id }) => ({ id })),
+            repositories: getPage({
+              items: repositories
+                .filter(({ appInstalled = true }) => appInstalled)
+                .map(({ id }) => ({ id })),
+              searchParams,
+            }),
           },
-      };
+      });
       const githubHosts = ['github.com', 'api.github.com'];
 
       // Assumes the GitHub auth module uses the global `fetch`;
@@ -90,6 +114,7 @@ export const installGithubMock = async ({
       const realFetch = globalThis.fetch;
       globalThis.fetch = (async (input, init) => {
         const url = new URL(input instanceof Request ? input.url : input);
+        const responses = getResponses(url.searchParams);
         const body = responses[`${url.origin}${url.pathname}`];
         if (body !== undefined) {
           return new Response(JSON.stringify(body), {

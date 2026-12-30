@@ -1,8 +1,8 @@
-export const stubGithubApi = (responses: Record<string, unknown>) =>
+export const stubGithubApi = (responsesByUrl: Record<string, unknown>) =>
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const path = String(input).replace('https://api.github.com', '');
+    const url = String(input);
 
-    return path in responses
-      ? new Response(JSON.stringify(responses[path]))
+    return url in responsesByUrl
+      ? new Response(JSON.stringify(responsesByUrl[url]))
       : new Response('{"message":"Not Found"}', { status: 404 });
   });

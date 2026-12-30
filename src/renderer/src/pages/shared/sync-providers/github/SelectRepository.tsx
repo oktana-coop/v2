@@ -1,40 +1,60 @@
 import { GithubRepositoryInfo } from '../../../../../../modules/infrastructure/version-control';
 import { getRepositoryReadOnlyAccessDetails } from '../../../../app-state';
 import {
-  Listbox,
-  ListboxDescription,
-  ListboxLabel,
-  ListboxOption,
-} from '../../../../components/inputs/Listbox';
+  Combobox,
+  ComboboxDescription,
+  ComboboxLabel,
+  ComboboxOption,
+} from '../../../../components/inputs/Combobox';
+
+export const RepositoryOptionContent = ({
+  repository,
+}: {
+  repository: GithubRepositoryInfo;
+}) => {
+  const readOnlyAccessDetails = getRepositoryReadOnlyAccessDetails(
+    repository.access
+  );
+
+  return (
+    <>
+      <ComboboxLabel>{repository.fullName}</ComboboxLabel>
+      {readOnlyAccessDetails && (
+        <ComboboxDescription>{readOnlyAccessDetails.label}</ComboboxDescription>
+      )}
+    </>
+  );
+};
 
 export const SelectRepository = ({
   repositories,
+  selectedRepository,
+  isLoading,
   onSelect,
 }: {
   repositories: GithubRepositoryInfo[];
-  onSelect: (fullName: string) => void;
+  selectedRepository: GithubRepositoryInfo | null;
+  isLoading: boolean;
+  onSelect: (fullName: string | null) => void;
 }) => (
   <div className="max-w-md">
-    <Listbox
-      placeholder="Select GitHub repository&hellip;"
-      name="github-repository-select"
-      onChange={onSelect}
+    <Combobox
+      aria-label="GitHub repository"
+      placeholder={
+        isLoading ? 'Loading repositories…' : 'Search GitHub repositories…'
+      }
+      immediate
+      options={repositories}
+      value={selectedRepository}
+      by="fullName"
+      displayValue={(repository) => repository?.fullName}
+      onChange={(repository) => onSelect(repository?.fullName ?? null)}
     >
-      {repositories.map(({ fullName, access }) => {
-        const readOnlyAccessDetails =
-          getRepositoryReadOnlyAccessDetails(access);
-
-        return (
-          <ListboxOption key={fullName} value={fullName} className="max-w-2xl">
-            <ListboxLabel>{fullName}</ListboxLabel>
-            {readOnlyAccessDetails && (
-              <ListboxDescription>
-                {readOnlyAccessDetails.label}
-              </ListboxDescription>
-            )}
-          </ListboxOption>
-        );
-      })}
-    </Listbox>
+      {(repository) => (
+        <ComboboxOption value={repository}>
+          <RepositoryOptionContent repository={repository} />
+        </ComboboxOption>
+      )}
+    </Combobox>
   </div>
 );
