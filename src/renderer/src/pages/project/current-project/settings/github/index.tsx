@@ -38,6 +38,7 @@ export const GithubProjectSettings = () => {
 
   const {
     repositories,
+    isLoadingRepositories,
     selectedRepository,
     selectRepository,
     clearSelectedRepository,
@@ -69,6 +70,8 @@ export const GithubProjectSettings = () => {
               ) : (
                 <SelectRepository
                   repositories={repositories}
+                  selectedRepository={selectedRepository}
+                  isLoading={isLoadingRepositories}
                   onSelect={selectRepository}
                 />
               )}

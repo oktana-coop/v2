@@ -24,6 +24,7 @@ export const CloneFromGithubDialog = ({
 }: CloneFromGithubDialogProps) => {
   const {
     repositories,
+    isLoadingRepositories,
     selectedRepository,
     selectRepository,
     clearSelectedRepository,
@@ -81,6 +82,8 @@ export const CloneFromGithubDialog = ({
             <GithubHeading>Connect a GitHub repository</GithubHeading>
             <SelectRepository
               repositories={repositories}
+              selectedRepository={selectedRepository}
+              isLoading={isLoadingRepositories}
               onSelect={selectRepository}
             />
           </>

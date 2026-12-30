@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 
 import {
   type Branch,
@@ -7,7 +7,7 @@ import {
   type GithubRepositoryInfo,
   githubUserPermissions,
 } from '../../../../../../modules/infrastructure/version-control';
-import { SelectRepository } from './SelectRepository';
+import { RepositoryOptionContent } from './SelectRepository';
 
 const createRepository = ({
   fullName,
@@ -48,28 +48,15 @@ const guidelines = createRepository({
   },
 });
 
-const openRepositoryList = () =>
-  fireEvent.keyDown(screen.getByRole('button'), { key: 'ArrowDown' });
+const renderOptionContent = (repository: GithubRepositoryInfo) =>
+  render(<RepositoryOptionContent repository={repository} />).container;
 
-describe('SelectRepository', () => {
-  it('shows more than the name only for the repositories that the editor cannot push to', async () => {
-    render(
-      <SelectRepository
-        repositories={[paper, notes, guidelines]}
-        onSelect={vi.fn()}
-      />
+describe('RepositoryOptionContent', () => {
+  it('shows more than the name only for the repositories that the editor cannot push to', () => {
+    expect(renderOptionContent(notes)).toHaveTextContent(/^alice\/notes.+/);
+    expect(renderOptionContent(guidelines)).toHaveTextContent(
+      /^lab\/guidelines.+/
     );
-
-    openRepositoryList();
-
-    expect(
-      await screen.findByRole('option', { name: /notes/ })
-    ).toHaveTextContent(/^alice\/notes.+/);
-    expect(
-      screen.getByRole('option', { name: /guidelines/ })
-    ).toHaveTextContent(/^lab\/guidelines.+/);
-    expect(screen.getByRole('option', { name: /paper/ })).toHaveTextContent(
-      /^alice\/paper$/
-    );
+    expect(renderOptionContent(paper)).toHaveTextContent(/^alice\/paper$/);
   });
 });

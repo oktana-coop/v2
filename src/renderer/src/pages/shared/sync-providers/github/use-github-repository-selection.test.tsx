@@ -96,6 +96,24 @@ describe('useGithubRepositorySelection', () => {
     );
   });
 
+  it('reports loading only until the repositories first arrive', async () => {
+    const getGithubUserRepositories = stubGithubUserRepositories();
+    getGithubUserRepositories.mockResolvedValue([notesWithoutApp]);
+
+    const { result } = renderHook(
+      () => useGithubRepositorySelection({ shouldLoadRepositories: true }),
+      { wrapper: SignedInToGithub }
+    );
+    expect(result.current.isLoadingRepositories).toBe(true);
+
+    await waitFor(() =>
+      expect(result.current.isLoadingRepositories).toBe(false)
+    );
+
+    returnToWindow();
+    expect(result.current.isLoadingRepositories).toBe(false);
+  });
+
   it('reads the repositories only while asked to load them', async () => {
     const getGithubUserRepositories = stubGithubUserRepositories();
     getGithubUserRepositories.mockResolvedValue([notesWithoutApp]);

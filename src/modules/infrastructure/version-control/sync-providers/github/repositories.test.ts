@@ -15,6 +15,9 @@ const json = (body: unknown, init: ResponseInit = {}) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
+const repositoriesUrl =
+  'https://api.github.com/user/repos?sort=updated&per_page=100';
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -65,12 +68,12 @@ describe('getGithubUserRepositories', () => {
     const alice = { id: 1, login: 'alice' };
     const lab = { id: 2, login: 'lab' };
 
-    const repositoriesPath = '/user/repos?sort=updated&per_page=50';
-    const installationsPath = '/user/installations?per_page=100&page=1';
-    const aliceInstallationRepositoriesPath =
-      '/user/installations/7/repositories?per_page=100&page=1';
-    const labInstallationRepositoriesPath =
-      '/user/installations/8/repositories?per_page=100&page=1';
+    const installationsUrl =
+      'https://api.github.com/user/installations?per_page=100&page=1';
+    const aliceInstallationRepositoriesUrl =
+      'https://api.github.com/user/installations/7/repositories?per_page=100&page=1';
+    const labInstallationRepositoriesUrl =
+      'https://api.github.com/user/installations/8/repositories?per_page=100&page=1';
 
     const paper = {
       id: 10,
@@ -99,17 +102,17 @@ describe('getGithubUserRepositories', () => {
 
     it('tells whether the user can write to it and whether the app is installed on it', async () => {
       stubGithubApi({
-        [repositoriesPath]: [paper, notes, handbook, guidelines],
-        [installationsPath]: {
+        [repositoriesUrl]: [paper, notes, handbook, guidelines],
+        [installationsUrl]: {
           installations: [
             { id: 7, account: alice },
             { id: 8, account: lab },
           ],
         },
-        [aliceInstallationRepositoriesPath]: {
+        [aliceInstallationRepositoriesUrl]: {
           repositories: [{ id: paper.id }],
         },
-        [labInstallationRepositoriesPath]: {
+        [labInstallationRepositoriesUrl]: {
           repositories: [{ id: handbook.id }, { id: guidelines.id }],
         },
       });
@@ -151,7 +154,7 @@ describe('getGithubUserRepositories', () => {
     });
 
     it('leaves the app unknown when its installations cannot be read', async () => {
-      stubGithubApi({ [repositoriesPath]: [paper, guidelines] });
+      stubGithubApi({ [repositoriesUrl]: [paper, guidelines] });
 
       const repositories = await Effect.runPromise(
         getGithubUserRepositories('ghu_token')

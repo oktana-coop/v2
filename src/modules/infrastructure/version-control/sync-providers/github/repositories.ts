@@ -31,7 +31,8 @@ export const getGithubUserRepositories = (
 ): Effect.Effect<GithubRepositoryInfo[], SyncProviderError, never> =>
   pipe(
     getFromGithubApi<GetRepositoriesResponse>({
-      path: '/user/repos?sort=updated&per_page=50',
+      path: '/user/repos',
+      queryParameters: { sort: 'updated', per_page: '100' },
       accessToken,
     }),
     Effect.catchTag(VersionControlNotFoundErrorTag, (err) =>
